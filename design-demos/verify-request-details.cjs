@@ -70,20 +70,20 @@ run('verify-request-details',async({base,context})=>{
   assert.match(await p.locator('label[for="quantity"]').innerText(),/2 years/);
   const info=await p.locator('.request-info').innerText();
   for(const s of ['SGCC 0.4 mm','17211-KZL-9300-21','Credit 60 days','Tooling repaid over 10 years'])assert(info.includes(s),'Request info shows '+s);
-  assert.equal(await p.locator('#profit').getAttribute('readonly'),'','Profit & admin is fixed by the company');
-  assert.equal(await p.locator('#basis').isDisabled(),true);assert.equal(await p.locator('#spare').getAttribute('readonly'),'');
+  assert.equal(await p.locator('#profit').getAttribute('readonly'),null,'Profit & admin is the Supplier’s own figure');
+  assert.equal(await p.locator('[data-profit-base="subtotal"]').isDisabled(),false,'Profit categories can be ticked');assert.equal(await p.locator('#spare').getAttribute('readonly'),'');
   await p.locator('[data-tab="components"]').click();
   {const idx=await p.evaluate(()=>window.formCosts.components.findIndex(r=>r.partNo==='17211-KZL-9300-21'));assert(idx>=0);assert.equal(await p.locator(`[data-cost="${idx}"][data-field="rate"]`).getAttribute('readonly'),'','Supplied price is read-only')}
   /* fill the costs, then try to tamper with fixed values before issuing */
   await p.locator('[data-tab="material"]').click();await p.locator('[data-cost="0"][data-field="name"]').fill('SGCC');await p.locator('[data-cost="0"][data-field="weight"]').fill('0.068');await p.locator('[data-cost="0"][data-field="rate"]').fill('46');
   await p.locator('[data-tab="process"]').click();await p.locator('[data-cost="0"][data-field="name"]').fill('Press');await p.locator('[data-cost="0"][data-field="time"]').fill('10');await p.locator('[data-cost="0"][data-field="rate"]').fill('0.1');
   await p.locator('#remark').fill('First quotation for the request detail check.');
-  await p.evaluate(()=>{document.getElementById('quantity').value='1';document.getElementById('effective').value='2030-01-01';window.formCosts.profit=99;window.formCosts.spare=50;window.formCosts.components.find(r=>r.supplied).rate=1});
+  await p.evaluate(()=>{document.getElementById('quantity').value='1';document.getElementById('effective').value='2030-01-01';window.formCosts.spare=50;window.formCosts.components.find(r=>r.supplied).rate=1});
   await p.locator('#quote-form button[type="submit"]').click();await p.waitForFunction(()=>/#quote\//.test(location.hash),null,{timeout:10000}).catch(()=>{});
   d=await store(p);const q=d.quotes.filter(q=>q.item===id).at(-1);
   assert(q,'Quotation issued');
   assert.equal(q.quantity,5000);assert.equal(q.effective,spec.effective);assert.equal(q.ending,spec.ending);assert.equal(q.qtyPeriod,'2years');
-  assert.equal(q.costs.profit,15,'Locked profit cannot be changed');assert.equal(q.costs.spare,15,'Locked spare cannot be changed');
+  assert.equal(q.costs.profit,15,'Default profit is kept when the Supplier does not change it');assert.equal(q.costs.spare,15,'Locked spare cannot be changed');
   assert.equal(q.costs.components.find(r=>r.partNo==='17211-KZL-9300-21').rate,4,'Supplied price cannot be changed');
   assert.deepEqual(q.terms,n.terms);
   /* print form shows Ending, the volume period and the terms */

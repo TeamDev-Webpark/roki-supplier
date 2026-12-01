@@ -5,7 +5,7 @@ run('sortable table headers',async({base,context})=>{
   const p=await context.newPage();await login(p,base,'roki','r-issue','request-register');
   const col=()=>p.locator('table.desk-table tbody tr').evaluateAll(r=>r.map(x=>x.cells[0].innerText.split('\n')[0]));
   const head=p.locator('table.desk-table th .th-sort').first();
-  assert(await head.count(),'Headers have a sort control');
+  await head.waitFor({state:'attached'});   /* headers get their sort control one frame after the page renders */
   await head.click();const asc=await col();assert(asc.length>12,'Sorting shows every row, not only the first page');
   assert.deepEqual(asc,asc.slice().sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'})));
   await p.locator('table.desk-table th .th-sort').first().click();const desc=await col();assert.deepEqual(desc,asc.slice().reverse());

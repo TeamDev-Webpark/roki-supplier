@@ -51,7 +51,8 @@
         c.components.forEach(row=>put(s,row,{partNo:row.partNo||'CP-'+rnd(1000,9999),name:row.name||pick(COMP),origin:pick(['Local','Local','Import']),qty:rnd(1,4),rate:fl(2,60,2)}));
       }
       else if(s.key==='process'){const rows=rowsOf(s,2);const used=[];rows.forEach((row,i)=>{const p=i?pool.proc[Math.min(i,pool.proc.length-1)]:pool.proc[0];used.push(p);const m=Array.isArray(p[1])?pick(p[1]):p[1];put(s,row,{name:p[0],machine:m,cavity:i?1:cav,time:Math.round(inRange(p[2])),rate:Number(inRange(p[3]).toFixed(3))})})}
-      else if(s.key==='packing'){const rows=rowsOf(s,1);rows.forEach((row,i)=>put(s,row,{name:i?pick(PACK):pick(PACK.slice(0,3)),amount:Math.round(rnd(5,150)*1000),qty:Math.round(rnd(20,300)*1000)}))}
+      else if(s.key==='packing'){const split=sectionsOf(c).some(x=>x.key==='transport'),rows=rowsOf(s,1);rows.forEach((row,i)=>put(s,row,{name:i?pick(PACK):pick(PACK.slice(1,3)),amount:split?rnd(6,60):Math.round(rnd(5,150)*1000),qty:split?rnd(2,20)*10:Math.round(rnd(20,300)*1000)}))}
+      else if(s.key==='transport'){const rows=rowsOf(s,1);rows.forEach((row,i)=>row.special?put(s,row,{extra:pick([200,400,500])}):put(s,row,{name:i?'Extra delivery':'Truck round trip',trip:rnd(12,40)*100,qty:rnd(10,60)*100,extra:0,mgmt:pick([0,3,7])}))}
       else if(s.key==='equipment'){const rows=rowsOf(s,1);rows.forEach((row,i)=>{const e=i?pick(EQUIP):EQUIP[0];put(s,row,{name:e[0],origin:pick(['Local','Local','Import']),cavity:cav,amount:Math.round(rnd(e[1][0]/1000,e[1][1]/1000)*1000),volume:Math.round(qty*fl(2,8,1)/1000)*1000||qty})})}
       else if(s.key==='investment'){const rows=rowsOf(s,1);rows.forEach((row,i)=>{const e=i?pick(INVEST):INVEST[0];put(s,row,{name:e[0],origin:'Local',amount:Math.round(rnd(e[1][0]/1000,e[1][1]/1000)*1000),volume:Math.round(qty*fl(2,6,1)/1000)*1000||qty})})}
     }

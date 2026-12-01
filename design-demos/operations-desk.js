@@ -22,21 +22,23 @@ function deskPhase(n,itemId,lookups){
   'ROKI Issue':{key:'issue',group:'issue',label:wfText('Awaiting WEBPARK Issue','รอ WEBPARK Issue'),owner:'WEBPARK Issue',color:'blue',index:2},
   'ROKI Check':{key:'check',group:'check',label:wfText('Awaiting WEBPARK Check','รอ WEBPARK Check'),owner:'WEBPARK Check',color:'blue',index:3},
   'ROKI Approve':{key:'approve',group:'approve',label:wfText('Awaiting final approval','รออนุมัติราคาซื้อ'),owner:'WEBPARK Approve',color:'blue',index:4},
-  Approved:{key:'completed',group:'completed',label:wfText('Price approved','อนุมัติราคาแล้ว'),owner:'',color:'green',index:5}
+  Approved:{key:'completed',group:'completed',label:wfText('Price approved','อนุมัติราคาแล้ว'),owner:'',color:'green',index:5},
+  'RFQ Offer':{key:'completed',group:'completed',label:wfText('RFQ offer sent','ส่งราคา RFQ แล้ว'),owner:'',color:'blue',index:2},
+  'RFQ Closed':{key:'completed',group:'completed',label:wfText('RFQ · not selected','RFQ · ไม่ได้รับเลือก'),owner:'',color:'gray',index:2}
  };
  const p=phases[q?.status||'waiting']||{key:'unknown',group:'unknown',label:wfText('Review source record','ตรวจสอบข้อมูลต้นทาง'),owner:'WEBPARK Issue',color:'gray',index:1};
  const disclosed=q&&(portal==='supplier'?q.supplier===user.supplier:!['Draft','Supplier approval'].includes(q.status));
  return {...p,q,offer:disclosed?q:null,historical,late:!historical&&p.group==='supplier'&&!!n.due&&n.due<TODAY};
 }
 function deskSentPairs(){
- const key=portal+':'+user.id+':'+I18N.lang()+'|'+db.quotes.map(q=>q.id+q.status+q.total).join('|')+'|'+db.notifications.map(n=>n.id+n.due+n.created+n.createdISO+n.items.join(',')).join('|')+'|'+db.items.map(i=>i.id+i.code+i.name+i.next+i.cadence+i.supplier).join('|')+'|'+db.priceRequests.map(r=>r.id+r.status+r.deliveryStatus).join('|');
+ const key=portal+':'+user.id+':'+I18N.lang()+'|'+db.quotes.map(q=>q.id+q.status+q.total).join('|')+'|'+db.notifications.map(n=>n.id+n.due+n.created+n.createdISO+n.items.join(',')).join('|')+'|'+db.items.map(i=>i.id+i.code+i.name+i.next+i.cadence+i.supplier+(i.lifecycle||'')+(i.rfqClosed||'')+(i.massSince||'')).join('|')+'|'+db.priceRequests.map(r=>r.id+r.status+r.deliveryStatus).join('|');
  if(deskPairCache?.db===db&&deskPairCache.key===key&&deskPairCache.quotes===db.quotes&&deskPairCache.items===db.items&&deskPairCache.requests===db.priceRequests)return deskPairCache.rows;
  const lookups={quotes:new Map(),latest:new Map()};for(const q of db.quotes)lookups.quotes.set(q.requestedBy+':'+q.item,q);for(const n of db.notifications)for(const id of n.items){const previous=lookups.latest.get(id);if(!previous||!deskNoticeTime(n)||!deskNoticeTime(previous)||deskNoticeTime(n)>=deskNoticeTime(previous))lookups.latest.set(id,n)}
  const rows=db.notifications.filter(n=>portal==='roki'||n.supplier===user.supplier).flatMap(n=>n.items.map(itemId=>{
  const r=db.priceRequests.find(r=>r.id===n.priceRequestId),snapshot=n.forms?.[itemId]?.itemSnapshot;
  const i=db.items.find(i=>i.id===itemId)||{id:itemId,code:snapshot?.code||itemId,name:snapshot?.name||wfText('Part master unavailable','ไม่พบชิ้นส่วนในทะเบียนปัจจุบัน'),supplier:n.supplier};
  return {key:n.id+':'+itemId,n,r,i,phase:deskPhase(n,itemId,lookups)};
-}));deskPairCache={db,key,rows,quotes:db.quotes,items:db.items,requests:db.priceRequests};return rows;
+})).filter(row=>portal==='roki'?itemStage(row.i)==='mass'&&!row.i.rfq||!!row.i.massSince:!rfqClosedItem(row.i));deskPairCache={db,key,rows,quotes:db.quotes,items:db.items,requests:db.priceRequests};return rows;
 }
 function deskCurrentPair(itemId){return deskSentPairs().findLast(row=>row.i.id===itemId&&!row.phase.historical)}
 function deskPendingPair(itemId){const row=deskCurrentPair(itemId);return row&&!['completed'].includes(row.phase.group)?row:null}
@@ -61,9 +63,13 @@ function deskNavBadge(id){
   if(id==='schedule')count=deskVisibleRows(deskRows(),'active').length;
   if(id==='request-new')count=deskNewParts().length;
   if(id==='schedule-active')count=deskDueParts().length;
+  if(id==='rfq')count=rfqEvents().filter(e=>e.status==='open').length;
+  if(id==='new-parts')count=db.items.filter(i=>itemStage(i)==='newpart').length;
   if(id==='approvals')count=visibleQuotes().filter(pendingForRole).length;
   if(id==='sent')count=visibleQuotes().filter(q=>['ROKI Issue','ROKI Check','ROKI Approve'].includes(q.status)).length;
- }else if(id==='approvals')count=visibleQuotes().filter(workflowQueue).length+(user.role==='Issue'?deskSentPairs().filter(r=>!r.phase.historical&&r.phase.key==='waiting').length:0);
+ }else if(id==='rfq')count=db.items.filter(i=>i.supplier===user.supplier&&i.rfq&&!i.rfqClosed&&!db.quotes.some(q=>q.item===i.id)).length;
+ else if(id==='new-parts')count=db.items.filter(i=>i.supplier===user.supplier&&itemStage(i)==='newpart').length;
+ else if(id==='approvals')count=visibleQuotes().filter(workflowQueue).length+(user.role==='Issue'?deskSentPairs().filter(r=>!r.phase.historical&&r.phase.key==='waiting').length:0);
  return count?`<b class="count">${count}</b>`:'';
 }
 function workflowNav(){
@@ -75,21 +81,28 @@ function workflowNav(){
  return portal==='roki'?[
  ...task,
  n('grid','overview','Overview','ภาพรวม',''),
- ...(user.role==='Issue'?[n('plus','request-new','Create review schedule','สร้างกำหนดรอบทบทวน','requests')]:[]),
- n('clock','schedule','Request follow-up','ติดตามคำขอ','requests'),
- n('compare','sent','Awaiting WEBPARK','รอดำเนินการภายใน','requests'),
- n('file','schedule-active','All review schedules','รายการกำหนดรอบทบทวนทั้งหมด','requests'),
- n('file','quotes','Quotations in use','ใบเสนอราคาที่กำลังใช้','requests'),
+ n('users','rfq','RFQ quotations','RFQ เสนอราคา','rfq'),
+ n('box','new-parts','New Part items','รายการ New Part','newpart'),
+ ...(user.role==='Issue'?[n('plus','request-new','Create review schedule','สร้างกำหนดรอบทบทวน','mass')]:[]),
+ n('clock','schedule','Request follow-up','ติดตามคำขอ','mass'),
+ n('compare','sent','Awaiting WEBPARK','รอดำเนินการภายใน','mass'),
+ n('file','schedule-active','All review schedules','รายการกำหนดรอบทบทวนทั้งหมด','mass'),
+ n('file','quotes','Quotations in use','ใบเสนอราคาที่กำลังใช้','mass'),
+ n('chart','supplier-compare','Compare suppliers','เปรียบเทียบ Supplier','mass'),
+ n('file','sap-m07','Export to SAP (M07)','ส่งออก SAP (M07)','mass'),
  n('box','parts','Parts & assemblies','ชิ้นส่วนและชุดประกอบ','reference'),n('settings','formulas','Formula library','คลังสูตรคำนวณ','reference'),n('chart','records','Reports & history','รายงานและประวัติ','reference')]:[
  ...task,
  n('grid','overview','Overview','ภาพรวม',''),
- ...(user.role==='Issue'?[]:[n('bell','requests','Request tracking','ติดตามคำขอ','requests')]),
- n('compare','sent','Sent to WEBPARK','ส่งแล้ว · รอ WEBPARK','requests'),
- n('file','quotes','Quotations in use','ใบเสนอราคาที่ใช้อยู่','requests'),
+ n('users','rfq','RFQ invitations','RFQ ที่ได้รับเชิญ','rfq'),
+ n('box','new-parts','New Part','New Part','newpart'),
+ ...(user.role==='Issue'?[]:[n('bell','requests','Request tracking','ติดตามคำขอ','mass')]),
+ n('compare','sent','Sent to WEBPARK','ส่งแล้ว · รอ WEBPARK','mass'),
+ n('file','quotes','Quotations in use','ใบเสนอราคาที่ใช้อยู่','mass'),
  n('box','parts','Assigned parts','ชิ้นส่วนที่รับผิดชอบ','reference'),n('chart','records','Reports & history','รายงานและประวัติ','reference')];
 }
-function workflowGroup(key){return ({task:wfText('My tasks','งานของฉัน'),overview:wfText('Overview','ภาพรวม'),approval:wfText('Checks and approvals','การตรวจสอบและอนุมัติ'),planning:wfText('Review planning','กำหนดรอบและสร้างคำขอ'),requests:wfText('Requests and purchase prices','คำขอและราคาซื้อ'),reference:wfText('Reference information','ข้อมูลอ้างอิง')})[key]||''}
+function workflowGroup(key){return ({rfq:wfText('RFQ · supplier selection','RFQ · คัดเลือก Supplier'),newpart:wfText('New Part','New Part · ชิ้นงานใหม่'),mass:wfText('Mass Production · price review','Mass Production · ทบทวนราคา'),task:wfText('My tasks','งานของฉัน'),overview:wfText('Overview','ภาพรวม'),approval:wfText('Checks and approvals','การตรวจสอบและอนุมัติ'),planning:wfText('Review planning','กำหนดรอบและสร้างคำขอ'),requests:wfText('Requests and purchase prices','คำขอและราคาซื้อ'),reference:wfText('Reference information','ข้อมูลอ้างอิง')})[key]||''}
 function recordParentPage(page,id){
+ if(page==='rfq'||page==='rfq-new')return 'rfq';
  const requestMenu=portal==='roki'?'schedule':user.role==='Issue'?'approvals':'requests';
  if(['requests','request-detail','process','request-register','request-tracking','supplier-waiting'].includes(page))return requestMenu;
  if(page==='request-form'||page==='request-new')return id?'schedule':'request-new';
@@ -104,12 +117,13 @@ function recordParentPage(page,id){
  return ({part:'parts',supplier:'records',account:'records','price-record':'records','formula-version':'formulas',reports:'records',history:'records',outbox:'records',exports:'records',suppliers:'records'})[page]||page;
 }
 function workflowCanOpen(page){
+ if(page==='rfq-new')return portal==='roki'&&user.role==='Issue';
  if(page==='requests')return portal==='supplier';
  if(['schedule','schedule-active'].includes(page))return portal==='roki';
  if(page==='request-new'||page==='request-form')return rfqCanCreate();
  if(['request-drafts','request-dispatch','internal-pending','request-review'].includes(page))return false;
  if(['supplier-waiting','request-tracking','suppliers','exports'].includes(page))return portal==='roki';
- return ['quote','print','process',...(portal==='roki'?['request-register']:[]),...recordDetailPages,'records','reports','history','outbox'].includes(page)||(['new','edit'].includes(page)?portal==='supplier'&&user.role==='Issue':navs().some(n=>n[1]===page));
+ return ['quote','print','compare','process',...(portal==='roki'?['request-register']:[]),...recordDetailPages,'records','reports','history','outbox'].includes(page)||(['new','edit'].includes(page)?portal==='supplier'&&user.role==='Issue':navs().some(n=>n[1]===page));
 }
 function deskEmpty(text){return `<div class="desk-empty">${icon('check')}<p>${text}</p></div>`}
 function deskSupplierOptions(value){return `<option value="">${wfText('All suppliers','Supplier ทั้งหมด')}</option>${suppliers.filter(s=>portal==='roki'||s.id===user.supplier).map(s=>`<option value="${s.id}" ${value===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}`}
@@ -207,7 +221,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-desk-jump]
 function deskQuoteOwner(q){return ({Draft:'Supplier Issue',Reverted:'Supplier Issue','Supplier approval':'Supplier Approve','ROKI Issue':'WEBPARK Issue','ROKI Check':'WEBPARK Check','ROKI Approve':'WEBPARK Approve'})[q.status]||''}
 function quoteTable(quotes,sortKey=''){
  if(!quotes.length)return deskEmpty(wfText('No quotations in this view.','ไม่มีใบเสนอราคาในมุมมองนี้'));
- return `<div class="table-wrap desk-table-wrap"><table class="data-table desk-table desk-quotes-table" ${sortKey?`data-sort-page="${sortKey}"`:""}><thead><tr><th>${wfText('Part / quotation','ชิ้นส่วน / ใบเสนอราคา')}</th>${portal==='roki'?'<th>Supplier</th>':''}<th class="num">${wfText('Approved reference','ราคาอ้างอิง')}</th><th class="num">${wfText('Calculated price','ราคาคำนวณ')}</th><th class="num">${wfText('Change','ส่วนต่าง')}</th><th>${wfText('Status / owner','สถานะ / ผู้รับผิดชอบ')}</th><th>${wfText('Action','ดำเนินการ')}</th></tr></thead><tbody>${quotes.map(q=>{const i=itemOf(q),identity=quotationIdentity(q)||i,incomplete=isIncompleteQuote(q),delta=q.previous?((q.total-q.previous)/q.previous*100):null;return `<tr data-open="${q.id}" ${detailRowAttrs('quote/'+q.id)}><td><a class="desk-record" href="#quote/${q.id}">${esc(identity.code||i.code)}</a><span class="desk-secondary desk-part-name">${esc(identity.name||i.name)}</span><span class="desk-source">${esc(q.id)} · Rev. ${q.revision}</span></td>${portal==='roki'?`<td><span class="desk-supplier">${esc(supplierName(q.supplier))}</span></td>`:''}<td class="num desk-price">${q.previous==null?'—':cash(q.previous)}</td><td class="num desk-price"><strong>${incomplete?wfText('Incomplete','ยังไม่ครบ'):cash(q.total)}</strong><small>${wfText('THB / pc','บาท/ชิ้น')}</small></td><td class="num"><span class="desk-change ${delta<0?'down':delta>0?'up':''}">${incomplete?'—':delta==null?wfText('First price','ราคาแรก'):(delta>0?'+':'')+delta.toFixed(2)+'%'}</span></td><td><div class="desk-stage">${q.status==='Approved'?validityBadge(q):statusBadge(q.status)}${deskQuoteOwner(q)?`<span class="desk-owner">${deskQuoteOwner(q)}</span>`:''}</div></td><td class="desk-actions"><a class="button ${workflowQueue(q)?'primary':''}" data-quote-access="${q.id}" href="#quote/${q.id}">${pendingForRole(q)?(user.role==='Check'?wfText('Check costs','ตรวจต้นทุน'):wfText('Review / approve','ตรวจ / อนุมัติ')):wfText('Open quotation','เปิดใบเสนอราคา')}</a></td></tr>`}).join('')}</tbody></table></div>`;
+ return `<div class="table-wrap desk-table-wrap"><table class="data-table desk-table desk-quotes-table" ${sortKey?`data-sort-page="${sortKey}"`:""}><thead><tr><th>${wfText('Part / quotation','ชิ้นส่วน / ใบเสนอราคา')}</th>${portal==='roki'?'<th>Supplier</th>':''}<th class="num">${wfText('Approved reference','ราคาอ้างอิง')}</th><th class="num">${wfText('Calculated price','ราคาคำนวณ')}</th><th class="num">${wfText('Change','ส่วนต่าง')}</th><th>${wfText('Status / owner','สถานะ / ผู้รับผิดชอบ')}</th><th>${wfText('Action','ดำเนินการ')}</th></tr></thead><tbody>${quotes.map(q=>{const i=itemOf(q),identity=quotationIdentity(q)||i,incomplete=isIncompleteQuote(q),delta=q.previous?((q.total-q.previous)/q.previous*100):null;return `<tr data-open="${q.id}" ${detailRowAttrs('quote/'+q.id)}><td><a class="desk-record" href="#quote/${q.id}">${esc(identity.code||i.code)}</a><span class="desk-secondary desk-part-name">${esc(identity.name||i.name)}</span><span class="desk-source">${esc(q.id)} · Rev. ${q.revision}</span><span class="desk-tags">${stageBadge(i)}${partTypeBadge(i)}</span></td>${portal==='roki'?`<td><span class="desk-supplier">${esc(supplierName(q.supplier))}</span></td>`:''}<td class="num desk-price">${q.previous==null?'—':cash(q.previous)}</td><td class="num desk-price"><strong>${incomplete?wfText('Incomplete','ยังไม่ครบ'):cash(q.total)}</strong><small>${wfText('THB / pc','บาท/ชิ้น')}</small></td><td class="num"><span class="desk-change ${delta<0?'down':delta>0?'up':''}">${incomplete?'—':delta==null?wfText('First price','ราคาแรก'):(delta>0?'+':'')+delta.toFixed(2)+'%'}</span></td><td><div class="desk-stage">${q.status==='Approved'?validityBadge(q):statusBadge(q.status)}${deskQuoteOwner(q)?`<span class="desk-owner">${deskQuoteOwner(q)}</span>`:''}</div></td><td class="desk-actions"><a class="button ${workflowQueue(q)?'primary':''}" data-quote-access="${q.id}" href="#quote/${q.id}">${pendingForRole(q)?(user.role==='Check'?wfText('Check costs','ตรวจต้นทุน'):wfText('Review / approve','ตรวจ / อนุมัติ')):wfText('Open quotation','เปิดใบเสนอราคา')}</a></td></tr>`}).join('')}</tbody></table></div>`;
 }
 function supplierIssueTasks(){
  const mine=deskSentPairs().filter(r=>!r.phase.historical),due=mine.filter(r=>['waiting','entry'].includes(r.phase.key)).slice().reverse(),back=mine.filter(r=>r.phase.key==='correction').slice().reverse();

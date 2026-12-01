@@ -4,7 +4,7 @@ run('direct sourcing menus for all nine accounts',async({base,context,shot})=>{
  const p=await context.newPage();await p.goto(base+'roki.html');let count=0;
  for(const lang of ['en','th'])for(const [portal,account]of [['roki','r-issue'],['roki','r-check'],['roki','r-approve'],...['s1','s2','s3'].flatMap(s=>[['supplier',s+'-issue'],['supplier',s+'-approve']])]){
   await switchTo(p,base,portal,account,'overview');await p.evaluate(lang=>I18N.set(lang),lang);
-  const routes=await p.locator('.side-nav a').evaluateAll(els=>els.map(e=>e.hash));assert(routes.length<=10);
+  const routes=await p.locator('.side-nav a').evaluateAll(els=>els.map(e=>e.hash));assert(routes.length<=15);   /* RFQ, New Part and Mass Production each have their own menu items */
   assert(!routes.includes('#internal-pending')&&!routes.includes('#request-review')&&!routes.includes('#request-dispatch'),'No pre-send approval queues');
   for(const route of [...routes,'#reports','#history','#outbox',...(portal==='roki'?['#suppliers','#exports']:[])]){
    await p.goto(base+portal+'.html'+route);await p.locator('.content h1').waitFor();

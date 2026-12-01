@@ -133,7 +133,7 @@ document.addEventListener('click',e=>{
   const mine=['fmInsert','fmPcUp','fmPcDown','fmPcRemove','fmPcAdd','fmPcReset','fmSignAdd','fmSignRemove','fmAddChoice','fmExAdd','fmExDel','fmRetire'].some(k=>k in d);
   if(!mine)return;
   e.stopPropagation();
-  if(!canEditFormulas())return toast(wfText('Only WEBPARK Issue and Approve accounts can change formulas.','เฉพาะบัญชี WEBPARK Issue และ Approve เท่านั้นที่แก้สูตรได้'));
+  if(!canEditFormulas())return toast(wfText('Only the WEBPARK Issue account can change formulas.','เฉพาะบัญชี WEBPARK Issue เท่านั้นที่แก้สูตรได้'));
   if('fmInsert' in d){
     const [si,key]=d.fmInsert.split('|'),input=document.querySelector(`[data-fp="sections.${si}.expr"]`);if(!input)return;
     const at=input.selectionStart??input.value.length,end=input.selectionEnd??at;input.value=input.value.slice(0,at)+key+input.value.slice(end);input.focus();input.setSelectionRange(at+key.length,at+key.length);input.dispatchEvent(new Event('input',{bubbles:true}));return;

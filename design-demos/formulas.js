@@ -4,7 +4,8 @@
    quotations already issued — they keep the version in costs.fv. See quote-model.js for the formula data and engine. */
 
 let fmFormat='Single Part',fmDraft=null,fmSample='';
-const canEditFormulas=()=>portal==='roki'&&user&&['Issue','Approve'].includes(user.role);
+/* Check and Approve only review and approve; they never edit data, formulas included. */
+const canEditFormulas=()=>portal==='roki'&&user&&user.role==='Issue';
 const fmBase=()=>selectedFormulaVersion().formats;
 const fmCfg=()=>fmDraft[fmFormat];
 const fmDirty=()=>JSON.stringify(fmDraft)!==JSON.stringify(fmBase());
@@ -79,7 +80,7 @@ function formulasView(){
   ensureFormulaCategory();fmInit();
   const cur=selectedFormulaVersion(),cfg=fmCfg(),dirty=fmDirty();
   return heading('Settings','Calculation formulas','Set how each quotation format is calculated. Every save creates a new version, and issued quotations keep the version they were made with.')
-  +formulaLibrary()+`<section class="panel body-pad">${fmStatusPanel()}</section><div class="highlight-note blue">${icon('settings')}　Current version <strong>v${cur.version}</strong> · effective ${date(cur.effective)} · ${esc(cur.by)}.${canEditFormulas()?'':' Only WEBPARK Issue and Approve accounts can change formulas.'}</div>
+  +formulaLibrary()+`<section class="panel body-pad">${fmStatusPanel()}</section><div class="highlight-note blue">${icon('settings')}　Current version <strong>v${cur.version}</strong> · effective ${date(cur.effective)} · ${esc(cur.by)}.${canEditFormulas()?'':' Only the WEBPARK Issue account can change formulas.'}</div>
 
   <div class="page-grid fm-grid-page"><div class="stack">${cfg.sections.map((s,si)=>fmSectionCard(s,si)).join('')}${canEditFormulas()?`<button class="button" data-add-formula-section>${wfText("Add cost category","เพิ่มหมวดต้นทุน")}</button>`:''}${fmGlobalPanel()}${fmTemplatePanel()}</div>
   <aside class="stack fm-aside">${fmExamplesPanel()}<section class="panel"><div class="panel-title"><h2>${wfText('Form preview','ตัวอย่างฟอร์ม')}</h2></div><div id="fm-form-preview" class="body-pad">${fmFormPreview()}</div></section><section class="panel"><div class="panel-title"><h2>Live check</h2><span class="badge gray">THB / pc</span></div><div id="fm-preview">${fmPreview()}</div></section>
@@ -111,7 +112,7 @@ function handleFormulaClick(b){
   const d=b.dataset;
   if(d.fmTab){switchFormulaCategory(d.fmTab);return true}
   if(!('fmSave' in d||'fmDiscard' in d||'fmAddField' in d||'fmRemoveField' in d||'fmAddAdj' in d||'fmRemoveAdj' in d||'fmLoad' in d))return false;
-  if(!canEditFormulas()){toast('Only WEBPARK Issue and Approve accounts can change formulas.');return true}
+  if(!canEditFormulas()){toast('Only the WEBPARK Issue account can change formulas.');return true}
   if('fmSave' in d)fmSave();
   else if('fmDiscard' in d){fmReset();fmRender()}
   else if('fmAddField' in d){const s=fmCfg().sections[+d.fmAddField];s.fields.push(fld(nextKey(fmCfg(),'col'),'New column','number',null,{}));fmRender()}

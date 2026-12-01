@@ -18,8 +18,41 @@ function suggestedFormula(i,r){
  /* the part master's formula set comes first, so each part uses the sheet it belongs to (Injection, Rubber, Steel, QT-ASSY…) */
  return r?.specs?.[i.id]?.formulaVersion||formulaSetCurrent(i)||prior?.formulaVersion||activeQuote(i.id)?.costs.fv||'';
 }
+/* Requests the Supplier has not answered yet get the new Loss / Management columns too; anything already entered is left alone. */
+function adoptLossColumns(){
+  for(const n of db.notifications||[])for(const [itemId,f] of Object.entries(n.forms||{})){
+    if(db.quotes.some(q=>q.item===itemId&&q.requestedBy===n.id))continue;
+    const set=FORMULAS.sets.find(s=>s.current!==f.formulaVersion&&FORMULAS.versions.find(v=>v.version===f.formulaVersion)?.setId===s.id);
+    if(!set||!f.costs)continue;
+    const costs=adaptCosts(f.costs,f.costs.format,set.current);
+    for(const s of cfgOf(costs).sections)if(Array.isArray(f.costs[s.key])&&!f.costs[s.key].length)costs[s.key]=[];
+    f.costs=applySupplied(costs,f);f.formulaVersion=set.current;
+  }
+}
+/* A draft or returned quotation will be edited again, so it moves to the current form once — only if its price stays the same.
+   Documents already submitted keep the form they were made with. */
+function upgradeOpenForms(){
+  if(db.openFormsUpgraded>=9)return;
+  for(const q of db.quotes||[]){
+    if(!['Draft','Reverted'].includes(q.status))continue;
+    const setId=formulaVersion(q.costs.fv).setId,set=FORMULAS.sets.find(s=>s.id===setId);if(!set||set.current===q.costs.fv)continue;
+    const costs=adaptCosts(q.costs,q.format,set.current);
+    for(const s of cfgOf(costs).sections)if(!(q.costs[s.key]||[]).length)costs[s.key]=[];
+    (costs.components||[]).forEach((r,i)=>{if(q.costs.components?.[i]?.supplied)r.supplied=true});
+    /* the percentages the document already carries stay as they are */
+    for(const k of ['profit','basis','spare'])if(q.costs[k]!==undefined)costs[k]=q.costs[k];
+    for(const s of cfgOf(costs).sections)for(const a of s.adj||[])if(q.costs[a.key]!==undefined)costs[a.key]=q.costs[a.key];
+    if(Math.abs(totals(costs).total-totals(q.costs).total)>=0.005)continue;
+    const form=(db.notifications||[]).find(n=>n.id===q.requestedBy)?.forms?.[q.item];
+    if(form){const blank=adaptCosts(form.costs,form.costs.format,set.current);for(const s of cfgOf(blank).sections)if(!(form.costs[s.key]||[]).length)blank[s.key]=[];form.costs=applySupplied(blank,form);form.formulaVersion=set.current}
+    q.costs=costs;
+  }
+  db.openFormsUpgraded=9;
+}
 function prepareSourcingData(){
- db.formulas=promoteDueFormulaVersions(ensureFormulaExamples(ensureCustomerSets(ensureFormulaSets(db.formulas))));setFormulaStore(db.formulas);
+ db.formulas=promoteDueFormulaVersions(ensureFormulaExamples(ensureCustomerSets(ensureFormulaSets(db.formulas))));const columnsAdded=['lossColumns','processDirect','transportSplit','pmInterest','openProfit'].some(k=>!db.formulas[k]);ensureOpenProfit(ensurePmInterest(ensureTransportSection(ensureProcessDirect(ensureLossColumns(db.formulas)))));setFormulaStore(db.formulas);
+ if(columnsAdded)adoptLossColumns();
+ upgradeOpenForms();
  if(db.sourcingFlowVersion!==2){
   for(const r of db.priceRequests||[]){
    if(r.deliveryStatus!=='Sent'&&!['Rejected','Cancelled'].includes(r.status)){
@@ -58,7 +91,9 @@ function blankRequestCosts(i,spec){
  const cfg=formulaVersion(spec.formulaVersion).formats[i.format],baseline=activeQuote(i.id)?.costs;
  const c={format:i.format,fv:spec.formulaVersion,profit:cfg.profit.percent,basis:cfg.profit.base,spare:cfg.spare.percent};
  for(const s of cfg.sections){
-  const rows=baseline&&Array.isArray(baseline[s.key])?baseline[s.key]:(s.letter==='A'||s.key==='process'?[blankRow(s)]:[]);
+  /* an earlier quotation listed freight under packing: those lines start in the Transport category */
+  const split=baseline&&cfg.sections.some(x=>x.key==='transport')&&!Array.isArray(baseline.transport);
+  const rows=split&&s.key==='transport'?(baseline.packing||[]).filter(isTransportLine).map(r=>({name:r.name,trip:r.amount,qty:r.qty})):split&&s.key==='packing'?(baseline.packing||[]).filter(r=>!isTransportLine(r)):baseline&&Array.isArray(baseline[s.key])?baseline[s.key]:(s.letter==='A'||s.key==='process'?[blankRow(s)]:[]);
   c[s.key]=rows.map(old=>Object.fromEntries(s.fields.map(f=>{
    const key=f[0],flags=f[4]||{};
    /* amounts the Supplier must enter stay blank; quantities, weights and the formula's own parameters (loss %, maintenance %, units per piece…) are pre-set */

@@ -33,6 +33,8 @@ function addIssueQueueDemo(data){
 }
 /* Version 5: every work queue keeps enough sample work to demonstrate the five-step flow. Runs once per browser
    record and only fills what is short, so a store that still has work is left as it is. */
+/* the mass-production suppliers; RFQ candidates get their own sample rounds (stage-demo.js) */
+const coreSuppliers=()=>suppliers.filter(s=>!s.candidate);
 function topUpQueueDemo(data){
   for(const key of ['priceRequests','notifications','quotes','items','history','emails','audit'])data[key]||=[];
   const ctx=demoContext(data,seed()),{day,request,dispatch,newItem,quoteFor}=ctx;
@@ -48,23 +50,74 @@ function topUpQueueDemo(data){
   };
   const count=(status,supplier)=>data.quotes.filter(q=>q.status===status&&(!supplier||q.supplier===supplier)).length;
   const waiting=supplier=>data.notifications.filter(x=>x.supplier===supplier&&x.items.some(id=>!data.quotes.some(q=>q.item===id&&q.requestedBy===x.priceRequestId))).length;
-  for(const s of suppliers.map(x=>x.id)){
+  for(const s of coreSuppliers().map(x=>x.id)){
     for(let k=waiting(s);k<2;k++)make(s,'Waiting',k*4);
     for(let k=count('Reverted',s);k<1;k++)make(s,'Reverted',1);
     for(let k=count('Draft',s);k<1;k++)make(s,'Draft',0);
     for(let k=count('Supplier approval',s);k<2;k++)make(s,'Supplier approval',k);
   }
   for(const status of ['ROKI Issue','ROKI Check','ROKI Approve'])
-    for(let k=count(status);k<3;k++)make(suppliers[k%3].id,status,k);
+    for(let k=count(status);k<3;k++)make(coreSuppliers()[k%3].id,status,k);
   data.demoDataVersion=5;return data;
+}
+/* Version 6: the reject action no longer exists, so no quotation may stay dropped. A rejected one goes back to Supplier Issue
+   for correction, unless a newer open quotation for the same part already replaced it (then it stays as history). */
+function reopenRejectedDemo(data){
+  for(const q of data.quotes){
+    if(q.status!=='Rejected'||data.quotes.some(o=>o!==q&&o.item===q.item&&!['Approved','Rejected'].includes(o.status)))continue;
+    q.status='Reverted';q.trail.push({action:'Returned to supplier issuer for correction',user:'System',at:timestamp(),reason:'Returned for correction: documents are no longer rejected.'});
+  }
+  data.demoDataVersion=6;return data;
+}
+/* Version 7: a few parts carry an older approved round, so a quotation can be compared with the one used two rounds ago. */
+function addEarlierRoundsDemo(data){
+  const ctx=demoContext(data,seed());
+  for(const s of coreSuppliers().map(x=>x.id)){
+    const picks=data.items.filter(i=>i.supplier===s&&data.quotes.filter(q=>q.item===i.id).length===2&&data.quotes.some(q=>q.item===i.id&&q.status==='Approved')&&data.quotes.some(q=>q.item===i.id&&q.status!=='Approved')).slice(0,2);
+    for(const item of picks){
+      const approved=data.quotes.find(q=>q.item===item.id&&q.status==='Approved'),open=data.quotes.find(q=>q.item===item.id&&q!==approved),price=item.price,last=item.last;
+      const costs=structuredClone(approved.costs);
+      for(const row of costs.material||[])if(row.rate)row.rate=r2(row.rate*.95);
+      for(const row of costs.process||[])if(row.time)row.time=r2(row.time*1.04);
+      const older=ctx.quoteFor(item,'Approved','2025-11-10',null,costs);
+      older.effective='2026-01-01';older.remark='Previous contract year: resin price and cycle time before line balancing.';
+      const history=data.history.find(h=>h.quote===older.id);if(history)history.effective=older.effective;
+      item.price=price;item.last=last;
+      approved.revision=1;approved.baseline=snapshotOf(older);approved.previous=older.total;if(open)open.revision=2;
+    }
+  }
+  data.demoDataVersion=7;return data;
+}
+/* Version 8: two parts are quoted by all three suppliers, so the supplier comparison chart has real figures to show. */
+function addMultiSupplierDemo(data){
+  const ctx=demoContext(data,seed());
+  for(const code of ['17230-KWN-9000','17253-KWN-9000']){
+    const base=data.items.find(i=>i.code===code&&data.quotes.some(q=>q.item===i.id&&q.status==='Approved'));if(!base)continue;
+    const source=data.quotes.filter(q=>q.item===base.id&&q.status==='Approved').at(-1);
+    coreSuppliers().forEach((s,index)=>{
+      if(data.items.some(i=>i.supplier===s.id&&i.code===code))return;
+      const id='i'+(Math.max(0,...data.items.map(i=>Number(i.id.slice(1))||0))+1);
+      const item={...structuredClone(base),id,supplier:s.id,family:familyKey(base),next:addMonths(TODAY,4+index),demoScenario:'multi-supplier'};
+      delete item.price;delete item.last;data.items.push(item);
+      const costs=structuredClone(source.costs),shift=index===1?{material:.93,process:1.07,pack:1.15}:{material:1.06,process:.91,pack:.9};
+      for(const row of costs.material||[])if(row.rate)row.rate=r2(row.rate*shift.material);
+      for(const row of costs.process||[])if(row.time)row.time=r2(row.time*shift.process);
+      for(const row of costs.packing||[])if(row.amount)row.amount=r2(row.amount*shift.pack);
+      ctx.quoteFor(item,'Approved','2026-07-24',null,costs);
+    });
+  }
+  data.demoDataVersion=8;return data;
 }
 function populateDemoData(original){
   const base=original.demoDataVersion>=1?original:populateBaseDemoData(original);
-  if(base.demoDataVersion>=5)return base;
+  if(base.demoDataVersion>=8)return base;
   let data=base===original?structuredClone(original):base;
   if(!(data.demoDataVersion>=3))data=addFirstQuotationDemoParts(data);
   if(!(data.demoDataVersion>=4))data=addIssueQueueDemo(data);
-  return topUpQueueDemo(data);
+  if(!(data.demoDataVersion>=5))data=topUpQueueDemo(data);
+  if(!(data.demoDataVersion>=6))data=reopenRejectedDemo(data);
+  if(!(data.demoDataVersion>=7))data=addEarlierRoundsDemo(data);
+  return addMultiSupplierDemo(data);
 }
 function demoContext(data,templates){
   const clone=v=>structuredClone(v);
@@ -160,7 +213,7 @@ function populateBaseDemoData(original){
     const r=request(n.items,'Approved','2026-11-10','Quarterly HOLDER material review','holder-waiting');r.due=n.due;dispatch(r,n.supplier,n.items,'2026-11-17',n);
   }
   // Each supplier has usable work at every quotation stage, plus a valid approved baseline.
-  for(const supplier of suppliers){
+  for(const supplier of coreSuppliers()){
     for(const [index,status] of ['Draft','Supplier approval','ROKI Issue','ROKI Check','ROKI Approve','Reverted','Rejected','Approved'].entries()){
       const item=newItem(supplier.id,index+1,`${supplier.id}-${status}`);
       const approved=quoteFor(item,'Approved','2026-07-20',null);
@@ -180,7 +233,7 @@ function populateBaseDemoData(original){
     quoteFor(secondSource,'Approved','2026-07-20',null,meshCosts);
   }
   for(const [index,status] of ['Draft','Returned','Pending Check','Pending Approve','Approved','Rejected','Cancelled'].entries()){
-    const item=newItem(suppliers[index%3].id,30+index,`internal-${status}`);quoteFor(item,'Approved','2026-07-20',null);
+    const item=newItem(coreSuppliers()[index%3].id,30+index,`internal-${status}`);quoteFor(item,'Approved','2026-07-20',null);
     const r=request([item.id],status,'2026-11-10',`${status==='Returned'?'Production volume confirmation':'Quarterly sourcing review'} - ${item.code}`,`internal-${status}`);
     if(status==='Returned'){
       r.revision=2;r.versions=[{revision:1,title:r.title,purpose:r.purpose,due:r.due,message:r.message,items:[item.id],status:'Pending Check',at:stamp('2026-11-11')}];

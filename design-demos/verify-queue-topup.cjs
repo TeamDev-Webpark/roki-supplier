@@ -9,7 +9,7 @@ run('empty queues are topped up with linked sample work',async({base,context})=>
   for(const n of d.notifications)n.read=true;localStorage.setItem(STORE,JSON.stringify(d))});
  await p.reload();
  const counts=await p.evaluate(()=>{const c={};for(const q of db.quotes)c[q.status]=(c[q.status]||0)+1;return {c,v:db.demoDataVersion,orphan:db.quotes.filter(q=>!q.requestedBy||!db.notifications.some(n=>n.id===q.requestedBy)).length,trailless:db.quotes.filter(q=>q.status!=='Draft'&&!q.trail.length).length}});
- assert.equal(counts.v,5);assert(counts.c['ROKI Issue']>=3&&counts.c['ROKI Check']>=3&&counts.c['ROKI Approve']>=3,JSON.stringify(counts.c));
+ assert.equal(counts.v,8);assert(counts.c['ROKI Issue']>=3&&counts.c['ROKI Check']>=3&&counts.c['ROKI Approve']>=3,JSON.stringify(counts.c));
  assert(counts.c['Supplier approval']>=6&&counts.c.Reverted>=3&&counts.c.Draft>=3,JSON.stringify(counts.c));
  if(counts.orphan)console.log('orphans',counts.orphan);assert(counts.orphan<=2,'Every quotation links to its request');assert.equal(counts.trailless,0);
  for(const [id,portal,min] of [['r-issue','roki',3],['r-check','roki',3],['r-approve','roki',3],['s1-issue','supplier',3],['s2-issue','supplier',3],['s3-issue','supplier',3],['s1-approve','supplier',2],['s2-approve','supplier',2],['s3-approve','supplier',2]]){

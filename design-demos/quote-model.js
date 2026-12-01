@@ -254,6 +254,118 @@ function ensureCustomerSets(store){
   }
   return store;
 }
+/* Material and component sections carry two separate, Supplier-editable rates side by side: Loss and Management cost
+   (moulding / recycling handling). A sheet that works line by line gets a column; a sheet with a section percentage gets two
+   adjustments. Management starts at 0 so no existing total changes. Added once, as a new formula version of each built-in set,
+   so quotations already issued keep the formula they were made with. */
+function addLossColumns(cfg){
+  let changed=false;
+  for(const s of cfg.sections.filter(s=>['material','components'].includes(s.key))){
+    const loss=s.fields.find(f=>f[0]==='loss');
+    if(loss){
+      if(s.fields.some(f=>f[0]==='mgmt'))continue;
+      s.fields.splice(s.fields.indexOf(loss)+1,0,['mgmt','Management cost %','number',null,{def:0,by:'supplier'}]);
+      s.expr=s.expr.replace('(1+loss/100)','(1+(loss+mgmt)/100)');
+      if(s.printCols){const at=s.printCols.findIndex(c=>c[0]==='loss');s.printCols.splice(at<0?s.printCols.length-1:at+1,0,['mgmt','Mgmt %'])}
+      changed=true;continue;
+    }
+    s.adj=s.adj||[];
+    const isLoss=a=>/loss/i.test(a.key+' '+a.label),isMgmt=a=>/management|mgmt/i.test(a.key+' '+a.label);
+    const name=s.key==='material'?'material':'component';
+    if(!s.adj.some(isLoss)){s.adj.unshift({key:name+'Loss',label:'Loss',percent:0,of:'self',lock:false});changed=true}
+    if(!s.adj.some(isMgmt)){s.adj.push({key:name+'Mgmt',label:'Management cost',percent:0,of:'self',lock:false});changed=true}
+    for(const a of s.adj)if((isLoss(a)||isMgmt(a))&&a.lock){a.lock=false;changed=true}
+  }
+  return changed;
+}
+/* Adds a new formula version to each built-in set the transform changes, once per stored library (flag). */
+function upgradeBuiltInSets(store,flag,transform,reason){
+  if(store[flag])return store;
+  const built=['standard','assembly',...CUSTOMER_SETS.map(c=>c.id)];
+  for(const set of store.sets.filter(s=>built.includes(s.id))){
+    const old=store.versions.find(v=>v.version===set.current);if(!old)continue;
+    const formats=JSON.parse(JSON.stringify(old.formats));let changed=false;
+    for(const cfg of Object.values(formats))if(transform(cfg,set.id))changed=true;
+    if(!changed)continue;
+    const version=Math.max(0,...store.versions.map(v=>v.version))+1,today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'});
+    store.versions.push({version,setId:set.id,effective:today<old.effective?old.effective:today,by:'System',at:today,reason,changes:[],formats});
+    if(store.current===set.current)store.current=version;
+    set.current=version;
+  }
+  store[flag]=true;return store;
+}
+const ensureLossColumns=store=>upgradeBuiltInSets(store,'lossColumns',addLossColumns,'Loss % and Management cost are entered by the Supplier on material and component lines.');
+/* Process lines also take a direct price: when it is filled it replaces the formula, for Suppliers who cannot break it down. */
+function addProcessDirect(cfg){
+  const s=cfg.sections.find(s=>s.key==='process');
+  if(!s||s.fields.some(f=>f[0]==='fixed'))return false;
+  s.fields.push(['fixed','Direct price · THB/pc','number',null,{def:0,by:'supplier'}]);
+  s.expr='if(fixed>0,fixed,'+s.expr+')';
+  if(s.printCols){const at=s.printCols.findIndex(c=>c[0]==='amount');s.printCols.splice(at<0?s.printCols.length:at,0,['fixed','Direct price'])}
+  return true;
+}
+const ensureProcessDirect=store=>upgradeBuiltInSets(store,'processDirect',addProcessDirect,'Process lines accept a direct price instead of the formula; cavity, time and charge are optional.');
+/* Packaging and transport are two categories, in the paper form's order (before dies / investment):
+   D1 Packaging = price per box or bag ÷ pieces it holds; D2 Transport = cost per trip ÷ pieces per trip, with the special cost
+   (extra trips) and handling / management % in their own columns so they are not mixed into the normal fare; then E. */
+function splitPackingTransport(cfg){
+  const packing=cfg.sections.find(s=>s.key==='packing');
+  if(!packing||cfg.sections.some(s=>s.key==='transport'))return false;
+  const relabel={amount:['Price per unit · THB','Price / unit'],qty:['Pieces per unit · pcs','Pcs / unit']};
+  for(const f of packing.fields)if(relabel[f[0]])f[1]=relabel[f[0]][0];
+  if(packing.printCols)for(const c of packing.printCols)if(relabel[c[0]])c[1]=relabel[c[0]][1];
+  packing.label='Packaging';packing.letter='D1';
+  if(packing.title)packing.title='Packaging Cost Breakdown (D1)';
+  const transport={key:'transport',letter:'D2',label:'Transport',expr:'(trip+extra)/qty*(1+mgmt/100)',adj:[],fields:[
+    ['name','Trip / route','text',null,{req:true}],['trip','Cost per trip · THB','number',null,{}],['qty','Pieces per trip','number',null,{positive:true,def:1}],
+    ['extra','Special cost per trip · THB','number',null,{def:0,by:'supplier'}],['mgmt','Management %','number',null,{def:0,by:'supplier'}]]};
+  if(packing.title)transport.title='Transport Cost Breakdown (D2)';
+  if(packing.printCols)transport.printCols=[['name','Trip / route'],['trip','Cost / trip'],['qty','Pcs / trip'],['extra','Special cost'],['mgmt','Mgmt %'],['amount','Amount']];
+  const tool=cfg.sections.find(s=>['equipment','investment'].includes(s.key));
+  const rest=cfg.sections.filter(s=>s!==packing&&s!==tool);
+  if(tool){tool.letter='E';if(tool.title)tool.title=tool.title.replace(/\(\s*[A-Z]\s*\)/,'(E)')}
+  cfg.sections=[...rest,packing,transport,...(tool?[tool]:[])];
+  return true;
+}
+const ensureTransportSection=store=>upgradeBuiltInSets(store,'transportSplit',splitPackingTransport,'Packaging and transport are separate categories (D1, D2), placed before dies / investment (E).');
+const isTransportLine=row=>/transport|ขนส่ง|delivery|freight|truck|trip/i.test(String(row?.name||''))&&!Number(row?.pm)&&(row?.perPiece==null||Number(row.perPiece)===1);
+/* Maintenance (PM) and interest are two separate rates. Sheets that charged one combined rate keep its value under the name the
+   customer sheet gives it (interest for Rubber / Steel, PM elsewhere); the other rate starts at 0, so no total changes. */
+function splitPmInterest(cfg,setId){
+  const s=cfg.sections.find(s=>['equipment','investment'].includes(s.key));if(!s)return false;
+  const col=s.fields.find(f=>f[0]==='pm'),interestSheet=['rubber','steel'].includes(setId);
+  if(col){
+    if(s.fields.some(f=>['interest','pmRate'].includes(f[0])))return false;
+    const other=[interestSheet?'pmRate':'interest',interestSheet?'PM %':'Interest %','number',null,{def:0,by:'supplier'}];
+    col[1]=interestSheet?'Interest %':'PM %';
+    s.fields.splice(s.fields.indexOf(col)+(interestSheet?0:1),0,other);
+    s.expr=s.expr.replace('pm/100','(pm+'+other[0]+')/100');
+    if(s.printCols){const at=s.printCols.findIndex(c=>c[0]==='pm');if(at>=0){s.printCols[at][1]=col[1];s.printCols.splice(interestSheet?at:at+1,0,[other[0],other[1]])}else s.printCols.splice(s.printCols.length-1,0,['pm',col[1]],[other[0],other[1]])}
+    return true;
+  }
+  const adj=(s.adj||[]).find(a=>a.key==='pm');
+  if(!adj){   /* a sheet that charged neither gets both rates per line, starting at 0 */
+    if(s.fields.some(f=>f[0]==='interest'))return false;
+    s.fields.push(['pm','PM %','number',null,{def:0,by:'supplier'}],['interest','Interest %','number',null,{def:0,by:'supplier'}]);
+    s.expr='('+s.expr+')*(1+(pm+interest)/100)';
+    if(s.printCols){const at=s.printCols.findIndex(c=>c[0]==='amount');s.printCols.splice(at<0?s.printCols.length:at,0,['pm','PM %'],['interest','Interest %'])}
+    return true;
+  }
+  if(s.adj.some(a=>a.key==='interest'))return false;
+  adj.label='PM';adj.lock=false;
+  s.adj.push({...JSON.parse(JSON.stringify(adj)),key:'interest',label:'Interest',percent:0,...(adj.ofKey?{ofKey:'interestBasis'}:{})});
+  return true;
+}
+/* Profit is the Supplier's own competitive figure: the percentage is open and the categories it is charged on are ticked. */
+function openProfit(cfg){
+  const keys=PROFIT_CATEGORIES.filter(k=>cfg.sections.some(s=>s.key===k)),bases=[...new Set([...cfg.profit.bases,...keys,'subtotal'])];
+  if(!cfg.profit.lock&&bases.length===cfg.profit.bases.length)return false;
+  cfg.profit.lock=false;cfg.profit.bases=bases;return true;
+}
+const ensurePmInterest=store=>upgradeBuiltInSets(store,'pmInterest',splitPmInterest,'PM and interest are separate rates the Supplier selects and enters.');
+const ensureOpenProfit=store=>upgradeBuiltInSets(store,'openProfit',openProfit,'The Supplier sets the profit percentage and the categories it applies to.');
+/* On process lines no figure is compulsory: a Supplier may leave cavity, time or charge empty. */
+const isOptionalCost=(section,f)=>!!section&&section.key==='process'&&f[2]==='number';
 let FORMULAS=defaultFormulaStore();
 const setFormulaStore=s=>{FORMULAS=s&&s.versions&&s.versions.length?s:defaultFormulaStore()};
 const currentFormulas=()=>FORMULAS.versions.find(v=>v.version===FORMULAS.current)||FORMULAS.versions.at(-1);
@@ -266,8 +378,13 @@ const isPositive=f=>!!(f[4]&&f[4].positive),isRequired=f=>!!(f[4]&&f[4].req);
 /* Who fills a column: the Supplier (prices and details) or WEBPARK (fixed in the request form; the Supplier cannot change it).
    An explicit setting in the formula library wins; otherwise the formula parameters and BOM lines are WEBPARK's. */
 const WEBPARK_FIXED_KEYS=/^(loss|pm|pmBase|perPiece)$/;
+/* Loss and Management cost on material / component lines are the Supplier's own figures (0 %, 2 %…), never fixed. */
+const isLossColumn=(section,f)=>!!section&&['material','components'].includes(section.key)&&['loss','mgmt'].includes(f[0]);
+/* PM and interest on dies / investment: the Supplier ticks which applies and enters its percentage. */
+const isChargeColumn=(section,f)=>!!section&&['equipment','investment'].includes(section.key)&&['pm','pmRate','interest'].includes(f[0]);
 function filledBy(section,f){
   const by=f[4]&&f[4].by;if(by==='roki'||by==='supplier')return by;
+  if(isLossColumn(section,f)||isChargeColumn(section,f))return 'supplier';
   if(WEBPARK_FIXED_KEYS.test(f[0]))return 'roki';
   if(section&&section.key==='components'&&/^(partNo|name|qty)$/.test(f[0]))return 'roki';
   return 'supplier';
@@ -288,7 +405,7 @@ function enforceFixedFields(costs,form){
 function expenseOf(s,r){
   const env={};
   for(const f of s.fields){
-    if(f[2]==='number')env[f[0]]=num(r[f[0]]);
+    if(f[2]==='number')env[f[0]]=s.key==='process'&&f[0]==='cavity'&&!(num(r[f[0]])>0)?1:num(r[f[0]]);   /* an empty cavity counts as one */
     else if(f[2]==='choice'||f[2]==='origin')env[f[0]]=Math.max(0,(f[3]||[]).indexOf(r[f[0]]));
   }
   return compileExpr(s.expr).fn(env);
@@ -308,7 +425,14 @@ function blankRow(s){
 const sectionLabel=s=>`${s.label} (${s.letter})`;
 const adjChoice=(c,a)=>a.choices?(a.choices.find(x=>x.value===c[a.ofKey])||a.choices[0]):null;
 const lcFirst=s=>s.charAt(0).toLowerCase()+s.slice(1);
-function profitBase(c,cfg=cfgOf(c)){const sec=cfg.sections.find(s=>s.key===c.basis);return c.basis==='subtotal'||!sec?{key:'subtotal',label:'Subtotal',short:'subtotal'}:{key:sec.key,label:sectionLabel(sec),short:sec.letter}}
+/* Profit can be calculated on any combination of categories: basis is 'subtotal' (all) or keys joined with '+'. */
+function profitBase(c,cfg=cfgOf(c)){
+  const secs=c.basis==='subtotal'?[]:String(c.basis||'').split('+').map(k=>cfg.sections.find(s=>s.key===k)).filter(Boolean);
+  if(!secs.length)return {key:'subtotal',keys:[],label:'Subtotal',short:'subtotal'};
+  return {key:secs.map(s=>s.key).join('+'),keys:secs.map(s=>s.key),label:secs.map(sectionLabel).join(' + '),short:secs.map(s=>s.letter).join('+')};
+}
+const basisOk=(cfg,basis)=>String(basis||'').split('+').every(k=>cfg.profit.bases.includes(k));
+const PROFIT_CATEGORIES=['material','components','process'];
 function spareBase(c,cfg=cfgOf(c)){const sec=cfg.sections.find(s=>s.key===cfg.spare.base)||cfg.sections.find(s=>s.key==='process')||cfg.sections[0];return {key:sec.key,label:sectionLabel(sec),short:sec.letter}}
 const priceBaseOptions=c=>{const cfg=cfgOf(c);return cfg.profit.bases.map(k=>k==='subtotal'?{value:'subtotal',label:'Subtotal'}:{value:k,label:sectionLabel(cfg.sections.find(s=>s.key===k)||{label:k,letter:'?'})})};
 
@@ -344,7 +468,7 @@ function adaptCosts(old,format,version){
       if(a.ofKey&&old[a.ofKey]!==undefined&&a.choices.some(x=>x.value===old[a.ofKey]))out[a.ofKey]=old[a.ofKey];
     }
   }
-  if(!cfg.profit.lock){if(old.profit!==undefined)out.profit=old.profit;if(cfg.profit.bases.includes(old.basis))out.basis=old.basis}
+  if(!cfg.profit.lock){if(old.profit!==undefined)out.profit=old.profit;if(old.basis!==undefined&&basisOk(cfg,old.basis))out.basis=old.basis}
   if(!cfg.spare.lock&&old.spare!==undefined)out.spare=old.spare;
   return out;
 }
@@ -373,7 +497,8 @@ function totals(c,cfgOverride){
   }
   out.subtotal=roundBy(secs.reduce((t,s)=>t+out[s.letter],0),rd.section,d);
   const pb=profitBase(c,cfg),valueOf=key=>key==='subtotal'?out.subtotal:out.sections[key].value;
-  out.profit=roundBy(valueOf(pb.key)*num(c.profit)/100,rd.profit,d);
+  const profitOn=pb.keys.length?pb.keys.reduce((n,k)=>n+valueOf(k),0):out.subtotal;
+  out.profit=roundBy(profitOn*num(c.profit)/100,rd.profit,d);
   out.spare=roundBy(valueOf(spareBase(c,cfg).key)*num(c.spare)/100,rd.spare,d);
   const env={subtotal:out.subtotal,profit:out.profit,spare:out.spare};
   for(const s of secs){env[s.letter]=out[s.letter];env[s.key]=out[s.letter]}
@@ -383,9 +508,22 @@ function totals(c,cfgOverride){
 }
 
 const pctOk=v=>Number.isFinite(v)&&v>=0&&v<=100;
+/* Profit & admin is quoted between 0.00 and 15.00 %, two decimals. */
+const PROFIT_MAX=15;
+const profitOk=v=>Number.isFinite(v)&&v>=0&&v<=PROFIT_MAX&&Math.abs(v*100-Math.round(v*100))<1e-7;
+/* A line the Supplier added but did not fill (or a process line that costs nothing when the quotation is issued) must be deleted
+   or completed. Returns the first such line: {key, index, section}. */
+function unfilledLine(c,issue){
+  for(const s of sectionsOf(c))for(const [index,row] of (c[s.key]||[]).entries()){
+    if(s.key==='process'&&(issue||row.added)&&!(rowAmount(cfgOf(c),s,row)>0))return {key:s.key,index,section:s};
+    if(s.key==='transport'&&row.special&&!(Number(row.extra)>0))return {key:s.key,index,section:s};
+  }
+  return null;
+}
 function validateCosts(c){
   for(const s of sectionsOf(c))for(const row of c[s.key]||[]){
     for(const f of s.fields){
+      if(isOptionalCost(s,f)){const v=row[f[0]];if(v==null||v===''||Number.isNaN(v))continue;if(typeof v!=='number'||!Number.isFinite(v)||v<0)return 'Costs must be valid non-negative numbers ('+s.letter+' · '+s.label+').';continue}
       if(f[2]==='number'){const v=row[f[0]];if(typeof v!=='number'||!Number.isFinite(v)||v<0||(isPositive(f)&&v===0))return 'Enter valid costs and positive quantities, cavity counts and volumes ('+s.letter+' · '+s.label+').'}
       else if(isRequired(f)&&!String(row[f[0]]??'').trim())return 'Complete the name or part number in each '+s.label.toLowerCase()+' row.';
     }
@@ -393,7 +531,8 @@ function validateCosts(c){
   }
   const cfg=cfgOf(c);
   for(const s of cfg.sections)for(const a of s.adj||[])if(!pctOk(c[a.key]))return 'Percentage rates must be between 0 and 100.';
-  for(const key of ['profit','spare'])if(!pctOk(c[key]))return 'Percentage rates must be between 0 and 100.';
+  if(!pctOk(c.spare))return 'Percentage rates must be between 0 and 100.';
+  if(!profitOk(c.profit))return 'Profit & admin must be between 0.00 and 15.00 % (two decimals).';
   const t=totals(c);if(!Number.isFinite(t.total)||t.total<=0)return 'The calculated unit price must be greater than zero.';
   return '';
 }
@@ -469,7 +608,7 @@ function costsUnder(c,cfg){
     }
   }
   if(cfg.profit.lock)out.profit=cfg.profit.percent;
-  if(cfg.profit.lock||!cfg.profit.bases.includes(out.basis))out.basis=cfg.profit.base;
+  if(cfg.profit.lock||!basisOk(cfg,out.basis))out.basis=cfg.profit.base;
   if(cfg.spare.lock)out.spare=cfg.spare.percent;
   return out;
 }

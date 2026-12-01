@@ -13,7 +13,7 @@ run('direct sourcing, formula libraries and fixed blank forms',async({base,conte
  const version=await p.evaluate(()=>selectedFormulaVersion().version);
  assert.equal((await store(p)).formulas.sets.find(s=>s.id===setId).current,version);
  assert.deepEqual((await store(p)).quotes.find(q=>q.id===original.id),original,'Formula edits do not change approved documents');
- await p.locator('[data-add-formula-section]').click();assert.equal(await p.locator('.fm-section').count(),6);await p.locator('[data-remove-formula-section="5"]').click();assert.equal(await p.locator('.fm-section').count(),5);
+ await p.locator('[data-add-formula-section]').click();assert.equal(await p.locator('.fm-section').count(),7);await p.locator('[data-remove-formula-section="6"]').click();assert.equal(await p.locator('.fm-section').count(),6);
  // Due reviews are sent to the Supplier by the system. WEBPARK Issue does not send them.
  await p.goto(base+'roki.html#schedule');
  const auto=await p.evaluate(()=>({monthly:db.items.find(i=>i.demoScenario==='direct-1').id,quarterly:db.items.find(i=>i.demoScenario==='direct-3').id}));

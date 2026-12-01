@@ -5,7 +5,7 @@
    Sources: docs/sample -QT.xls (values calculated by Excel itself), docs/QT-ASSY.pdf (Rev.10, Rev.11),
    docs/PART STEEL.pdf (GUARD ELEMENT, PLATE). Expected values are exactly what those documents show. */
 
-const EX_KEYS=['A','B','C','D','E','subtotal','profit','spare','total'];
+const EX_KEYS=['A','B','C','D','D1','D2','E','subtotal','profit','spare','total'];
 const EX_TOL={sheet:{section:1e-9,total:0.005+1e-9},rounded:{section:1e-9,total:1e-9}};
 
 function customerExamples(setId,store){
@@ -13,7 +13,7 @@ function customerExamples(setId,store){
   if(!version)return [];
   const fmt=set.formats[0],bc=()=>blankCosts(fmt,version),T=c=>totals(c,cfgIn(version,c.format));
   const mk=(o)=>Object.assign(bc(),{material:[],components:[],process:[],packing:[],equipment:[]},o);
-  const ex=(id,name,source,costs,expected,tol)=>({id,name,source,format:costs.format,costs,expected:Object.fromEntries(EX_KEYS.map((k,i)=>[k,expected[i]])),tol:tol||EX_TOL.sheet,builtin:true});
+  const ex=(id,name,source,costs,expected,tol)=>({id,name,source,format:costs.format,costs,expected:Object.fromEntries(['A','B','C','D','E','subtotal','profit','spare','total'].map((k,i)=>[k,expected[i]])),tol:tol||EX_TOL.sheet,builtin:true});
   const mat=(code,name,weight,scrap,rate,loss)=>({code,name,origin:'Local',weight,scrap,rate,loss});
   const comp=(partNo,name,qty,rate,loss=0)=>({partNo,name,origin:'Local',qty,rate,loss});
   const proc=(name,machine,cavity,time,rate)=>({name,machine,cavity,time,rate});
@@ -105,12 +105,20 @@ function ensureFormulaExamples(store){
   return store;
 }
 /* calculate every example with a formula (draft or saved) and compare with what the customer's document shows */
+/* The customer sheets give D and E as one figure each. Where packaging and transport are now D1 + D2 with dies / investment in E,
+   an example recorded in the old order is compared by category, not by letter. */
+function exampleValue(t,cfg,ex,k){
+  if(!['D','E'].includes(k)||!cfg.sections.some(s=>s.key==='transport')||ex.expected.D1!==undefined)return t[k];
+  const sections=cfg.sections,moved=sections.some(s=>s.key==='investment');
+  const freight=(t.sections.packing?.value||0)+(t.sections.transport?.value||0),tool=t.sections[moved?'investment':'equipment']?.value;
+  return (moved?k==='D':k==='E')?tool:freight;
+}
 function runFormulaExamples(cfg,examples){
   return (examples||[]).map(ex=>{
     const t=totals(ex.costs,cfg),diffs=[];
     for(const k of EX_KEYS){
       if(ex.expected[k]===undefined||ex.expected[k]===null)continue;
-      const tol=k==='total'?(ex.tol&&ex.tol.total!==undefined?ex.tol.total:0.005+1e-9):(ex.tol&&ex.tol.section!==undefined?ex.tol.section:1e-9),got=t[k];
+      const tol=k==='total'?(ex.tol&&ex.tol.total!==undefined?ex.tol.total:0.005+1e-9):(ex.tol&&ex.tol.section!==undefined?ex.tol.section:1e-9),got=exampleValue(t,cfg,ex,k);
       if(!(Math.abs(got-ex.expected[k])<=tol))diffs.push({key:k,expected:ex.expected[k],got});
     }
     return {ex,t,diffs,pass:!diffs.length};
