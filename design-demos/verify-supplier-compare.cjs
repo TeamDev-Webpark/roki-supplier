@@ -1,7 +1,7 @@
 'use strict';
 const {run,login,switchTo,assert}=require('./_env.cjs');
-const fs=require('node:fs');
-/* Meeting 3: bar chart of the four main cost categories for 2-4 suppliers of one part, with an Excel (CSV) export; WEBPARK only. */
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{execFileSync}=require('node:child_process');
+/* Meeting 3: bar chart of the four main cost categories for 2-4 suppliers of one part, with an Excel (.xlsx) export; WEBPARK only. */
 run('supplier comparison chart, table and export',async({base,context})=>{
  const p=await context.newPage();await p.setViewportSize({width:1500,height:1100});await login(p,base,'roki','r-issue','supplier-compare');
  await p.locator('[data-sc-panel]').waitFor();
@@ -22,7 +22,15 @@ run('supplier comparison chart, table and export',async({base,context})=>{
  await p.locator('[data-sc-supplier="s2"]').click();assert.equal(await p.locator('[data-sc-bar]').count(),8,'At least two stay selected');
  await p.locator('[data-sc-supplier="s1"]').check();
  const [dl]=await Promise.all([p.waitForEvent('download'),p.locator('[data-sc-export]').click()]);
- const csv=fs.readFileSync(await dl.path(),'utf8');assert(csv.includes('Unit price')&&csv.includes(data[0].total.toFixed(2))&&csv.charCodeAt(0)===0xFEFF,'Excel-ready CSV');
+ assert.match(dl.suggestedFilename(),/^webpark-supplier-comparison-.+\.xlsx$/,'Excel workbook, not CSV');
+ const file=path.join(os.tmpdir(),'sc-verify.xlsx');await dl.saveAs(file);
+ const out=execFileSync('python',['-c',`
+import openpyxl,json,sys
+ws=openpyxl.load_workbook(sys.argv[1]).active
+print(json.dumps({'title':ws.title,'rows':[[c.value for c in r] for r in ws.iter_rows()],'bold':ws['A3'].font.b}))`,file],{encoding:'utf8',env:{...process.env,PYTHONUTF8:'1'}});
+ fs.unlinkSync(file);const book=JSON.parse(out),unit=book.rows.find(r=>r[0]==='Unit price');
+ assert.equal(book.title,'Supplier comparison');assert(book.bold,'Header row is bold');
+ assert(unit&&unit.slice(1).includes(Math.round(data[0].total*100)/100),'Unit prices are real numbers in the workbook');
  await p.locator('[data-sc-family]').selectOption({index:1});assert(await p.locator('[data-sc-bar]').count()>=8);
  await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'Mobile');
  await p.setViewportSize({width:1500,height:1100});

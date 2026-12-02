@@ -55,16 +55,28 @@ function zipStore(files){
   const size=central.reduce((t,p)=>t+p.length,0),end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(size),...u32(offset),...u16(0)]);
   return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-function m07Workbook(lines){
+/* a one-sheet .xlsx package around worksheet XML (shared by M07 and other Excel exports) */
+function xlsxPackage(sheetName,sheetXml){
   const ns='http://schemas.openxmlformats.org';
   return zipStore([
     ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
     ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets><sheet name="M07" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets><sheet name="${xml(sheetName).slice(0,31)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${ns}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ['xl/styles.xml',M07_STYLES],
-    ['xl/worksheets/sheet1.xml',m07Sheet(lines)]
+    ['xl/worksheets/sheet1.xml',sheetXml]
   ]);
+}
+const m07Workbook=lines=>xlsxPackage('M07',m07Sheet(lines));
+/* a plain table as .xlsx: numbers stay numbers (0.00), text is text; rows listed in `bold` get the header style */
+function xlsxTable(sheetName,rows,{bold=[],widths=[]}={}){
+  const body=rows.map((row,r)=>`<row r="${r+1}">${row.map((v,c)=>{
+    const ref=colName(c)+(r+1);if(v===''||v==null)return '';
+    if(typeof v==='number'&&isFinite(v))return `<c r="${ref}" s="2"><v>${v}</v></c>`;
+    return `<c r="${ref}" t="inlineStr" s="${bold.includes(r)?4:1}"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+  }).join('')}</row>`).join('');
+  const cols=widths.length?`<cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`:'';
+  return xlsxPackage(sheetName,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${body}</sheetData></worksheet>`);
 }
 
 function m07Selection(rows){

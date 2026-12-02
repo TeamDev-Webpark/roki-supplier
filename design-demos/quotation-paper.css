@@ -1,0 +1,95 @@
+/* Quotation sheet as a real A4 paper (quotation-sheet.js printView).
+   The print rules of the sheet (workspace.css @media print) are mirrored here under .qs-paper so the page on screen is laid out
+   exactly as it prints. qsFitPaper() then measures it and sets --qs-zoom so the sheet fits one A4 page, like the customer's
+   QUOTATION (Unit Part) forms; only a very long sheet continues on a second page (.qs-multi). Generated part first, then the paper. */
+.qt-form.qs.qs-paper{padding:0;box-shadow:none;font-size:9.5px}
+.qs-paper .qs-summary{grid-template-columns:1fr 1.3fr}
+.qs-paper .qs-facts{grid-template-columns:repeat(4,1fr)}
+.qs-paper .qs-sec,.qs-paper .qs-summary{break-inside:avoid}
+.qs.qs-paper .qt-table td{font-size:8.5px}
+.qs.qs-paper .qt-table th{font-size:7.5px}
+.qt-form.qs.qs-paper{width:100%;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;color:#111;background:#fff;font-size:7.5pt;line-height:1.22;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.qs.qs-paper .qt-letterhead{border-bottom:1.5pt solid #172334;padding-bottom:2mm;gap:3mm;break-inside:avoid}
+.qs.qs-paper .qt-letterhead .logo.company-logo{width:29mm;height:10mm}
+.qs.qs-paper .qs-company strong{font-size:10pt;color:#111}
+.qs.qs-paper .qt-title{font-size:12pt;color:#111}
+.qs.qs-paper .qt-title small{font-size:8pt;color:#222}
+.qs.qs-paper .qs-status .badge{font-size:6.5pt;color:#222;background:#fff;border:1px solid #999}
+.qs-paper .qs-summary{display:none!important}
+.qs-paper .qs-facts{margin:2mm 0;border:1px solid #444;border-radius:0;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;break-inside:avoid}
+.qs-paper .qs-facts>div{padding:1mm 1.4mm;border-color:#aaa}
+.qs-paper .qs-facts dt{font-size:6pt;color:#444;letter-spacing:0}
+.qs-paper .qs-facts dd{font-size:7pt;color:#111}
+.qs.qs-paper .qt-cols{gap:2mm;align-items:start}
+.qs.qs-paper .qt-cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.qs.qs-paper .qt-col{border:1px solid #444;border-radius:0;overflow:visible;break-inside:auto}
+.qs.qs-paper .qt-col-title{background:#e4e9ef;color:#111;border-bottom:1px solid #444;font-size:8pt;padding:.8mm;break-after:avoid}
+.qs.qs-paper .qt-head{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:0;background:#fff;border-color:#444;break-inside:avoid}
+.qs.qs-paper .qt-head>div{padding:.65mm 1mm;border-right:1px solid #aaa;border-bottom:1px solid #aaa}
+.qs.qs-paper .qt-head dt{font-size:6pt;color:#333}
+.qs.qs-paper .qt-head dd{font-size:7pt}
+.qs-paper .qs-sec{border-color:#444;break-inside:auto}
+.qs-paper .qs-sec-head{background:#e4e9ef;padding:.65mm 1mm;gap:1mm;break-after:avoid}
+.qs-paper .qs-sec-head strong{font-size:7pt;color:#111}
+.qs-paper .qs-letter{width:3mm;height:3mm;border-radius:0;font-size:6pt;background:#263448;color:#fff}
+.qs-paper .qs-sec-total{color:#111;font-size:7pt}
+.qs.qs-paper .qt-table{border-collapse:collapse;table-layout:fixed}
+.qs.qs-paper .qt-table :is(th,td){border:1px solid #aaa;padding:.55mm .65mm!important;white-space:normal;overflow-wrap:anywhere;line-height:1.2;color:#111;font-size:6.5pt}
+.qs.qs-paper .qt-table th{background:#f2f3f5;font-size:6pt;text-transform:none}
+.qs.qs-paper .qt-table thead{display:table-header-group}
+.qs.qs-paper .qt-table tfoot{display:table-row-group}
+.qs.qs-paper .qt-table tr{break-inside:avoid}
+.qs.qs-paper .qt-blank-row td{height:2.45mm}
+.qs.qs-paper .qs-table tfoot td{background:#f2f3f5;border-top:1px solid #444}
+.qs.qs-paper .qt-sum{border-top:1px solid #444;break-inside:avoid}
+.qs.qs-paper .qt-sum tr.qt-grand td{font-size:8pt;background:#e4e9ef;color:#111}
+.qs.qs-paper .qt-remark{min-height:10mm;padding:1mm 1.5mm;border-top:1px solid #444;line-height:1.3;overflow-wrap:anywhere}
+.qs.qs-paper .qt-remark [data-i18n-skip]{white-space:pre-line}
+.qs.qs-paper .qt-begin{break-inside:avoid}
+.qs-paper .qs-signatures{margin-top:2mm;gap:2mm;break-inside:avoid}
+.qs-paper .qs-sign-caption{color:#111;font-size:7pt}
+.qs.qs-paper .qt-signs{gap:1mm;grid-template-columns:2fr 3fr}
+.qs.qs-paper .qt-signs h3{font-size:6pt;margin:0 0 .5mm;color:#111}
+.qs.qs-paper .qt-sign{min-width:0;min-height:10mm;border-color:#444;border-radius:0!important}
+.qs.qs-paper .qt-sign small{background:#f2f3f5;font-size:6pt;border-color:#444;color:#111;padding:.5mm}
+.qs.qs-paper .qt-signed,.qs.qs-paper .qt-signed.esign{font-size:6.5pt;padding:1mm;color:#111;overflow-wrap:anywhere}
+.qs.qs-paper .qt-signed em{font-size:5.5pt;color:#444;margin-top:.5mm}
+.qs.qs-paper .qt-notes,.qs.qs-paper .qt-foot{font-size:6.5pt;margin-top:1.5mm;color:#333}
+.qs.qs-paper .qt-title{margin-left:auto;text-align:right}
+.qs.qs-paper .qt-table{max-width:100%;min-width:0}
+.qs.qs-paper .qt-table col{min-width:0}
+.qs.qs-paper .qt-table :is(th,td){width:auto;min-width:0}
+.qs.qs-paper .qt-sign-row{flex-wrap:nowrap}
+.qs.qs-paper:lang(th) .qt-table td{font-size:6.5pt!important}
+.qs.qs-paper:lang(th) .qt-table th{font-size:6pt!important}
+.qs.qs-paper:lang(th) .qt-foot{font-size:6.5pt!important}
+.qs-paper .qs-confirmation-method{display:none}
+.qs-paper.qs-a4-landscape .qt-table :is(th,td){padding-block:.35mm!important}
+.qs-paper.qs-a4-landscape .qt-remark{min-height:7mm}
+.qs-paper.qs-a4-landscape .qs-status{margin-top:2px}
+.qs-paper.qs-a4-landscape .qs-facts>div{padding-block:.6mm}
+.qs-paper.qs-a4-landscape .qt-head>div{padding-block:.4mm}
+.qs-paper.qs-a4-landscape .qt-letterhead{padding-bottom:1mm}
+.qs-paper .qs-changed{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.qs-paper .qs-changes{break-inside:auto}
+.qs-paper .qs-legend,.qs-paper .qs-count{font-size:8px}
+.qs-paper .qs-facts{grid-template-columns:repeat(9,auto)}
+
+/* ---- the paper ---- */
+article.qt-form.qs.qs-paper{box-sizing:border-box;width:210mm;min-height:297mm;padding:7mm;margin:0 auto 28px;border:0;border-radius:0;background:#fff;box-shadow:0 2px 18px rgba(16,37,64,.16),0 0 0 1px rgba(16,37,64,.06);overflow:hidden}
+article.qt-form.qs.qs-paper.qs-a4-landscape{width:297mm;min-height:210mm}
+.qs-paper .qs-page{zoom:var(--qs-zoom,1);width:calc(196mm / var(--qs-zoom,1))}
+.qs-paper.qs-a4-landscape .qs-page{width:calc(283mm / var(--qs-zoom,1))}
+.content:has(> .qs-paper){overflow-x:auto}
+.qs-fit-note{display:inline-flex;align-items:center;gap:8px;font-size:11px;color:#5d6f84;margin:0 0 12px}
+.qs-fit-note b{color:var(--navy)}
+.qs-fit-note.multi b{color:#a5532a}
+@media print{
+  .content:has(> .qs-paper){overflow:visible}
+  article.qt-form.qs.qs-paper{margin:0;box-shadow:none;width:210mm;height:297mm;min-height:0}
+  article.qt-form.qs.qs-paper.qs-a4-landscape{width:297mm;height:210mm}
+  /* a long sheet: page margins come from @page instead, the paper grows and breaks between rows */
+  article.qt-form.qs.qs-paper.qs-multi{width:auto;height:auto;padding:0;overflow:visible}
+}
+/* the price summary sits above the paper (screen only) and keeps its red change marks */
+.qs-summary td.qs-changed{color:#c1121f!important;font-weight:700;background:#fdecec!important}

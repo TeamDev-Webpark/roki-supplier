@@ -103,6 +103,8 @@ function qsSummary(q,b,blank){
 function printView(id){
   const q=visibleQuotes().find(q=>q.id===id)||previewQuote(id);
   if(!q)return `<div class="empty">${wfText('Quotation unavailable for this account.','บัญชีนี้ไม่มีสิทธิ์ดูใบเสนอราคานี้')} <a href="#quotes" class="link-button">${wfText('Return to quotations','กลับรายการใบเสนอราคา')}</a></div>`;
+  qsScheduleFit();
+  const orientation=q.costs.format==='Assembly'?'landscape':'portrait';
   const item=quotationIdentity(q),sup=suppliers.find(s=>s.id===q.supplier),b=q.baseline,sig=signatures(q),tpl=templateOf(cfgOf(q.costs),q.costs.format),blank=!!q.preview||qsBlank(q.costs);
   const signed=(document,template,version)=>{
     const evidence=version==='current'?sig:signatures(document);
@@ -119,21 +121,49 @@ function printView(id){
   const metaOf=x=>({date:x.quoteDate||x.date,drawing:x.drawing,qty:x.quantity,remark:x.remark,effective:x.effective,ending:x.ending,qtyPeriod:x.qtyPeriod,supplierRef:x.supplierRef});
   const baselineTemplate=b?templateOf(cfgOf(b.costs),b.costs.format):null;
   const facts=[[wfText('Supplier code','รหัสซัพพลายเออร์'),sup.code],[wfText('Supplier','ซัพพลายเออร์'),sup.name],[wfText('Part no.','เลขชิ้นส่วน'),item.code],[wfText('Part name','ชื่อชิ้นส่วน'),item.name],[wfText('Form','ประเภทฟอร์ม'),typeof quotationFormLabel==='function'?quotationFormLabel(q.costs.format):q.costs.format],[wfText('Part type','ประเภทงาน'),partTypeName(partTypeOf(itemOf(q)))],[wfText('Formula','สูตรคำนวณ'),formulaLabel(q.costs.fv)],[wfText('Beginning','เริ่มใช้'),q.effective?date(q.effective):'—'],[wfText('Ending','สิ้นสุด'),q.ending?date(q.ending):'—']];
-  return `<div class="no-print">${heading(q.preview?wfText('Quotation form preview','พรีวิวใบเสนอราคา'):wfText('Quotation form','ใบเสนอราคา')+' · '+q.id,item.name,wfText('Printable layout of the quotation sheet. Use Print / save PDF to file or share it.','รูปแบบเอกสารสำหรับพิมพ์ กดพิมพ์ / บันทึก PDF เพื่อเก็บหรือส่งต่อ'),`${back}${q.preview?'':`<a class="button" href="#compare/${q.id}">${wfText('Compare rounds','เปรียบเทียบรอบ')}</a>`}<button type="button" class="button primary" data-action="print">${icon('download')}${wfText('Print / save PDF','พิมพ์ / บันทึก PDF')}</button>`)}${note}</div>
-  <style>@page {size:A4 ${q.costs.format==='Assembly'?'landscape':'portrait'}; margin:8mm}</style>
-  <article class="qt-form qs ${q.costs.format==='Assembly'?'qs-a4-landscape':'qs-a4-portrait'} ${b?'qs-compare':''}" data-quotation-sheet="${esc(q.id)}">
+  return `<div class="no-print">${heading(q.preview?wfText('Quotation form preview','พรีวิวใบเสนอราคา'):wfText('Quotation form','ใบเสนอราคา')+' · '+q.id,item.name,wfText('Printable layout of the quotation sheet. Use Print / save PDF to file or share it.','รูปแบบเอกสารสำหรับพิมพ์ กดพิมพ์ / บันทึก PDF เพื่อเก็บหรือส่งต่อ'),`${back}${q.preview?'':`<a class="button" href="#compare/${q.id}">${wfText('Compare rounds','เปรียบเทียบรอบ')}</a>`}<button type="button" class="button primary" data-action="print">${icon('download')}${wfText('Print / save PDF','พิมพ์ / บันทึก PDF')}</button>`)}${note}${qsSummary(q,b,blank)}<p class="qs-fit-note" data-qs-fit></p></div>
+  <style id="qs-page-style">@page {size:A4 ${orientation}; margin:0}</style>
+  <article class="qt-form qs qs-paper qs-a4-${orientation} ${b?'qs-compare':''}" data-quotation-sheet="${esc(q.id)}"><div class="qs-page">
     <header class="qt-letterhead">${logo()}<div class="qs-company"><strong>${esc(CompanyBrand.name)}</strong><span>${wfText('Purchasing','ฝ่ายจัดซื้อ')}</span></div>
       <div class="qt-title">${esc(tpl.title)}<small>${esc(q.id)}${q.revision?' · Rev. '+esc(q.revision):''}</small><span class="qs-status">${q.preview?`<span class="badge gray">${wfText('Blank form','ฟอร์มเปล่า')}</span>`:statusBadge(q.status)}</span></div></header>
     <dl class="qs-facts">${facts.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v||'—')}</dd></div>`).join('')}</dl>
     ${b&&(b.quantity==null||!b.drawing)?`<p class="muted-note">${wfText('Some original header data was not recorded; unknown values are shown as —.','ข้อมูลหัวใบต้นฉบับบางส่วนไม่ได้บันทึกไว้ จะแสดง — แทนค่าที่ไม่ทราบ')}</p>`:''}
-    ${qsSummary(q,b,blank)}
     <div class="qt-cols ${b?'two':''}">${b?formColumn(costTitleOf(baselineTemplate,b.revision),b.costs,metaOf({...b,quoteDate:b.date}),b.itemSnapshot||item,q):''}${formColumn(costTitleOf(tpl,q.revision),q.costs,metaOf(q),item,q,null,b?.costs)}</div>
     ${b&&!blank?`<p class="qs-legend"><span class="qs-changed">${wfText('Red','สีแดง')}</span> = ${wfText('changed from the original / previous round (hover to see the earlier figure)','ตัวเลขที่เปลี่ยนจากต้นฉบับ / รอบก่อน (ชี้เมาส์เพื่อดูค่าเดิม)')}</p>`:''}
     <footer class="qs-signatures ${b?'qs-two':''}">${b?signed(b,baselineTemplate,'original'):''}${signed(q,tpl,'current')}</footer>
     ${tpl.notes.length?`<div class="qt-notes">${tpl.notes.map(n=>`<p>${esc(n)}</p>`).join('')}</div>`:''}
     <p class="qt-foot">${(q.terms?termsLines(q.terms):[wfText('This unit price excludes VAT','ราคาต่อหน่วยนี้ไม่รวมภาษีมูลค่าเพิ่ม')]).map(esc).join(' · ')} · ${wfText('Approval records from the demo system','สร้างโดยระบบราคาซัพพลายเออร์ WEBPARK · ลายเซ็นอิเล็กทรอนิกส์เป็นการจำลอง')}${tpl.formCode?` · <span class="qt-formcode">${esc(tpl.formCode)}</span>`:''}</p>
-  </article>`;
+  </div></article>`;
 }
+
+/* ---------- fit the sheet to one A4 page ----------
+   The customer's forms are one A4 page per part (Unit Part portrait, ASSY landscape). The paper is laid out at print size,
+   measured, and zoomed down until it fits; the width is widened by the same factor so long lines wrap less. Below
+   QS_MIN_ZOOM the text would be unreadable, so the sheet keeps that size and continues on a second page instead. */
+const QS_MIN_ZOOM=0.55;
+function qsFitPaper(){
+  const paper=document.querySelector('.qs-paper'),page=paper?.querySelector('.qs-page');if(!page)return;
+  const land=paper.classList.contains('qs-a4-landscape'),mm=v=>v*96/25.4,room=mm(land?196:283)-mm(1);
+  const set=z=>{paper.style.setProperty('--qs-zoom',z);return page.getBoundingClientRect().height};
+  paper.classList.remove('qs-multi');
+  /* the largest zoom that still fits: a wider page wraps less, so height does not shrink in step with the zoom */
+  let z=1,h=set(1);
+  if(h>room){
+    let lo=QS_MIN_ZOOM,hi=1;
+    if(set(lo)>room)z=lo;
+    else{for(let i=0;i<9;i++){const mid=(lo+hi)/2;if(set(mid)<=room)lo=mid;else hi=mid}z=Math.floor(lo*1000)/1000}
+    h=set(z);
+  }
+  const multi=h>room;
+  paper.classList.toggle('qs-multi',multi);
+  const style=document.getElementById('qs-page-style');
+  if(style)style.textContent=`@page {size:A4 ${land?'landscape':'portrait'}; margin:${multi?'7mm':'0'}}`;
+  const note=document.querySelector('[data-qs-fit]');
+  if(note){note.classList.toggle('multi',multi);note.innerHTML=`${icon('file')}<span>A4 ${land?wfText('landscape','แนวนอน'):wfText('portrait','แนวตั้ง')} · ${multi?`<b>${wfText('continues on another page','ข้อมูลเกิน 1 หน้า พิมพ์ต่อหน้าถัดไป')}</b> (${Math.round(z*100)}%)`:z<1?`<b>${wfText('scaled to '+Math.round(z*100)+'% to fit one page','ย่อเหลือ '+Math.round(z*100)+'% ให้พอดี 1 หน้า')}</b>`:`<b>${wfText('fits one page','พอดี 1 หน้า')}</b>`}</span>`}
+}
+const qsScheduleFit=()=>requestAnimationFrame(()=>{qsFitPaper();document.fonts?.ready.then(qsFitPaper)});
+window.addEventListener('beforeprint',qsFitPaper);
+window.addEventListener('resize',()=>{if(document.querySelector('.qs-paper'))qsScheduleFit()});
 
 /* ---------- compare any two quotations of the same part (route #compare/<checked>/<reference>) ---------- */
 const qsRoundDate=q=>q.effective||q.quoteDate||'';
@@ -149,15 +179,24 @@ function compareView(){
   const at=rounds.findIndex(q=>q.id===checked.id),earlier=rounds.slice(0,at).filter(q=>q.status==='Approved').reverse();
   const reference=rounds.find(q=>q.id===refId&&q.id!==checked.id)||earlier[0]||rounds.filter(q=>q.id!==checked.id).at(-1)||null;
   const item=quotationIdentity(checked);
-  const label=q=>`${q.id} · ${date(qsRoundDate(q))} · ${wfQuoteLabel(q.status,stageLabels[q.status]?.[0]||q.status)} · ฿${cash(q.total)}`;
+  const label=q=>`${q.id} · ${date(qsRoundDate(q))}`;
   const select=(id,value,exclude)=>`<select id="${id}" data-compare-select>${rounds.filter(q=>q.id!==exclude).map(q=>`<option value="${q.id}" ${q.id===value?'selected':''}>${esc(label(q))}</option>`).join('')}</select>`;
   const head=heading(wfText('Quotation comparison','เปรียบเทียบใบเสนอราคา'),item.code,item.name+' · '+supplierName(checked.supplier),`<a href="#quote/${checked.id}" class="button">${wfText('Back to quotation','กลับใบเสนอราคา')}</a>${reference?`<button type="button" class="button primary" data-action="print">${icon('download')}${wfText('Print / save PDF','พิมพ์ / บันทึก PDF')}</button>`:''}`);
-  if(!reference)return head+`<div class="empty">${wfText('This part has only one quotation, so there is nothing to compare yet.','ชิ้นส่วนนี้มีใบเสนอราคาใบเดียว ยังไม่มีใบให้เปรียบเทียบ')}</div>`;
+  if(!reference)return `<div class="qs-compare-heading">${head}</div>`+`<div class="empty">${wfText('This part has only one quotation, so there is nothing to compare yet.','ชิ้นส่วนนี้มีใบเสนอราคาใบเดียว ยังไม่มีใบให้เปรียบเทียบ')}</div>`;
   const quick=earlier.slice(0,3).map((q,i)=>`<a class="chip ${q.id===reference.id?'active':''}" href="#compare/${checked.id}/${q.id}">${i===0?wfText('Previous round','รอบก่อนหน้า'):wfText((i+1)+' rounds ago',(i+1)+' รอบก่อน')}</a>`).join('');
   const changes=qsDiff(reference.costs,checked.costs),meta=q=>({date:q.quoteDate,drawing:q.drawing,qty:q.quantity,remark:q.remark,effective:q.effective,ending:q.ending,qtyPeriod:q.qtyPeriod,supplierRef:q.supplierRef});
   const column=(q,title,ref)=>formColumn(title+' · '+q.id,q.costs,meta(q),quotationIdentity(q),q,null,ref);
   const diff=checked.total-reference.total;
-  return `<div class="no-print">${head}<section class="panel qs-picker"><label class="reg-field"><span>${wfText('Reference (older round)','เอกสารอ้างอิง (รอบเก่า)')}</span>${select('compare-ref',reference.id,checked.id)}</label><span class="qs-arrow">→</span><label class="reg-field"><span>${wfText('Quotation being checked','ใบที่ตรวจสอบ')}</span>${select('compare-new',checked.id,reference.id)}</label>${quick?`<div class="reg-presets">${quick}</div>`:''}</section></div>
+  const direction=Math.abs(diff)<0.005?'same':diff>0?'up':'down';
+  const card=(q,id,title,current)=>`<div class="qs-round ${current?'qs-round-current':''}">
+    <div class="qs-round-heading"><label for="${id}">${icon('file')}<span>${title}</span></label>${statusBadge(q.status)}</div>
+    ${select(id,q.id,current?reference.id:checked.id)}
+    <div class="qs-round-price"><strong>฿${cash(q.total)}</strong><span>${wfText('Unit price · THB','ราคาต่อหน่วย · บาท')}</span></div>
+  </div>`;
+  return `<div class="no-print"><div class="qs-compare-heading">${head}</div><section class="panel qs-picker" aria-label="${wfText('Quotation comparison','เปรียบเทียบใบเสนอราคา')}">
+    <div class="qs-picker-rounds">${card(reference,'compare-ref',wfText('Reference (older round)','เอกสารอ้างอิง (รอบเก่า)'),false)}<span class="qs-picker-arrow" aria-hidden="true">${icon('arrow')}</span>${card(checked,'compare-new',wfText('Quotation being checked','ใบที่ตรวจสอบ'),true)}</div>
+    <div class="qs-picker-footer">${quick?`<div class="reg-presets"><span class="qs-presets-label">${wfText('Reference','อ้างอิง')}</span>${quick}</div>`:''}<div class="qs-price-change ${direction}"><span>${wfText('Price change','ส่วนต่างราคา')}</span><strong>${direction==='same'?'':direction==='up'?'↗':'↘'} ${diff>0?'+':''}${cash(diff)} ${wfText('THB','บาท')}</strong><span class="qs-change-percent">${signedPct(checked.total,reference.total)}</span></div></div>
+  </section></div>
   <style>@page {size:A4 landscape; margin:8mm}</style>
   <article class="qt-form qs qs-compare qs-a4-landscape" data-compare="${esc(reference.id)}:${esc(checked.id)}">
     <header class="qt-letterhead">${logo()}<div class="qs-company"><strong>${esc(CompanyBrand.name)}</strong><span>${wfText('Quotation comparison','ใบเปรียบเทียบราคา')}</span></div><div class="qt-title">${esc(item.code)}<small>${esc(item.name)}</small></div></header>

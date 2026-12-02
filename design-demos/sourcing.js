@@ -9,10 +9,13 @@ function ensureFormulaSets(s){
  }return s;
 }
 function formulaSetOf(v){return FORMULAS.sets.find(s=>s.id===v?.setId)||FORMULAS.sets[0]}
-function formulaLabel(version){const v=FORMULAS.versions.find(v=>v.version===Number(version));return v?`${formulaSetOf(v).name} · v${v.version}`:wfText('Formula unavailable','ไม่พบสูตร')}
+/* versions are numbered globally (v53, v57…); people see the revision counted within its own formula set instead */
+function formulaRevision(v){return FORMULAS.versions.filter(x=>x.setId===v.setId).sort((a,b)=>a.version-b.version).indexOf(v)+1}
+const formulaRevName=v=>wfText('Rev. '+formulaRevision(v),'ฉบับที่ '+formulaRevision(v));
+function formulaLabel(version){const v=FORMULAS.versions.find(v=>v.version===Number(version));return v?`${formulaSetOf(v).name} · ${formulaRevName(v)}`:wfText('Formula unavailable','ไม่พบสูตร')}
 function selectedFormulaSet(){return FORMULAS.sets.find(s=>s.id===fmSetId)||FORMULAS.sets[0]}
 function selectedFormulaVersion(){return FORMULAS.versions.find(v=>v.version===selectedFormulaSet().current)}
-function formulaChoices(format,selected){return FORMULAS.sets.filter(s=>s.formats.includes(format)&&!s.retired).map(s=>`<optgroup label="${esc(s.name)}">${FORMULAS.versions.filter(v=>v.setId===s.id&&v.effective<=TODAY).slice().reverse().map(v=>`<option value="${v.version}" ${v.version===Number(selected)?'selected':''}>${esc(s.name)} · v${v.version}${v.version===s.current?wfText(' (latest)',' (ล่าสุด)'):''}</option>`).join('')}</optgroup>`).join('')}
+function formulaChoices(format,selected){return FORMULAS.sets.filter(s=>s.formats.includes(format)&&!s.retired).map(s=>`<optgroup label="${esc(s.name)}">${FORMULAS.versions.filter(v=>v.setId===s.id&&v.effective<=TODAY).slice().reverse().map(v=>`<option value="${v.version}" ${v.version===Number(selected)?'selected':''}>${esc(s.name)} · ${formulaRevName(v)} · ${wfText('from','ใช้ตั้งแต่')} ${date(v.effective)}${v.version===s.current?wfText(' (latest)',' (ล่าสุด)'):''}</option>`).join('')}</optgroup>`).join('')}
 function suggestedFormula(i,r){
  const prior=deskLatestNotice(i.id,n=>!!n.forms?.[i.id])?.forms[i.id];
  /* the part master's formula set comes first, so each part uses the sheet it belongs to (Injection, Rubber, Steel, QT-ASSY…) */
@@ -32,7 +35,7 @@ function adoptLossColumns(){
 /* A draft or returned quotation will be edited again, so it moves to the current form once — only if its price stays the same.
    Documents already submitted keep the form they were made with. */
 function upgradeOpenForms(){
-  if(db.openFormsUpgraded>=9)return;
+  if(db.openFormsUpgraded>=11)return;
   for(const q of db.quotes||[]){
     if(!['Draft','Reverted'].includes(q.status))continue;
     const setId=formulaVersion(q.costs.fv).setId,set=FORMULAS.sets.find(s=>s.id===setId);if(!set||set.current===q.costs.fv)continue;
@@ -47,10 +50,10 @@ function upgradeOpenForms(){
     if(form){const blank=adaptCosts(form.costs,form.costs.format,set.current);for(const s of cfgOf(blank).sections)if(!(form.costs[s.key]||[]).length)blank[s.key]=[];form.costs=applySupplied(blank,form);form.formulaVersion=set.current}
     q.costs=costs;
   }
-  db.openFormsUpgraded=9;
+  db.openFormsUpgraded=11;
 }
 function prepareSourcingData(){
- db.formulas=promoteDueFormulaVersions(ensureFormulaExamples(ensureCustomerSets(ensureFormulaSets(db.formulas))));const columnsAdded=['lossColumns','processDirect','transportSplit','pmInterest','openProfit'].some(k=>!db.formulas[k]);ensureOpenProfit(ensurePmInterest(ensureTransportSection(ensureProcessDirect(ensureLossColumns(db.formulas)))));setFormulaStore(db.formulas);
+ db.formulas=promoteDueFormulaVersions(ensureFormulaExamples(ensureCustomerSets(ensureFormulaSets(db.formulas))));const columnsAdded=['lossColumns','processDirect','transportSplit','pmInterest','openProfit','transportFee','toolingInvestor','toolingInvestorSection'].some(k=>!db.formulas[k]);ensureToolingInvestorSection(ensureToolingInvestor(ensureTransportFee(ensureOpenProfit(ensurePmInterest(ensureTransportSection(ensureProcessDirect(ensureLossColumns(db.formulas))))))));setFormulaStore(db.formulas);
  if(columnsAdded)adoptLossColumns();
  upgradeOpenForms();
  if(db.sourcingFlowVersion!==2){

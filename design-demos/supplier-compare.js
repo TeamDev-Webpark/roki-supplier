@@ -40,25 +40,27 @@ function scData(){
 
 /* grouped bars: one y axis from zero, 4px rounded data ends, a 2px surface gap between neighbours, values above each bar */
 function scChart(shown){
-  const W=920,H=360,L=48,R=12,T=24,B=40,plotW=W-L-R,plotH=H-T-B;
+  const W=920,H=380,L=44,R=12,T=30,B=44,plotW=W-L-R,plotH=H-T-B;
   const max=Math.max(1,...shown.flatMap(c=>c.groups)),step=[1,2,5,10,20,25,50,100,200,500,1000].find(s=>max/s<=5)||Math.ceil(max/5),top=Math.ceil(max*1.08/step)*step;
-  const y=v=>T+plotH-v/top*plotH,band=plotW/SC_GROUPS.length,bar=Math.min(40,(band-36)/shown.length-2);
+  const y=v=>T+plotH-v/top*plotH,band=plotW/SC_GROUPS.length,bar=Math.min(46,(band-44)/shown.length-3);
+  const defs=`<defs>${shown.map(c=>`<linearGradient id="scg-${c.supplier}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.color}" stop-opacity=".78"/><stop offset="1" stop-color="${c.color}"/></linearGradient>`).join('')}</defs>`;
+  const bands=SC_GROUPS.map((g,i)=>i%2?'':`<rect x="${L+i*band}" y="${T-12}" width="${band}" height="${plotH+12}" class="sc-band"/>`).join('');
   const grid=Array.from({length:Math.round(top/step)+1},(_,i)=>i*step).map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" class="${v?'sc-grid':'sc-axis'}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" class="sc-tick">${v}</text>`).join('');
   const bars=SC_GROUPS.map(([key,en,th],g)=>{
-    const width=shown.length*(bar+2)-2,start=L+g*band+(band-width)/2;
-    return shown.map((c,i)=>{
-      const v=c.groups[g],x=start+i*(bar+2),h=Math.max(0,v/top*plotH),r=Math.min(4,h,bar/2),base=T+plotH,tip=base-h;
-      const label=`${c.name} · ${wfText(en,th)} · ${cash(v)} ${wfText('THB / pc','บาท/ชิ้น')}`;
-      return `<g class="sc-mark" tabindex="0" data-sc-tip="${esc(label)}" aria-label="${esc(label)}">${h?`<path d="M${x} ${base}V${tip+r}Q${x} ${tip} ${x+r} ${tip}H${x+bar-r}Q${x+bar} ${tip} ${x+bar} ${tip+r}V${base}Z" fill="${c.color}" data-sc-bar="${c.supplier}:${key}"/>`:''}<rect x="${x-1}" y="${T}" width="${bar+2}" height="${plotH}" fill="transparent"/><text x="${x+bar/2}" y="${tip-6}" text-anchor="middle" class="sc-value">${cash(v)}</text></g>`;
-    }).join('')+`<text x="${L+g*band+band/2}" y="${H-14}" text-anchor="middle" class="sc-cat">${esc(wfText(en,th))}</text>`;
+    const width=shown.length*(bar+3)-3,start=L+g*band+(band-width)/2,low=Math.min(...shown.map(c=>c.groups[g])),spread=shown.some(c=>c.groups[g]!==low);
+    return `<g class="sc-group">`+shown.map((c,i)=>{
+      const v=c.groups[g],x=start+i*(bar+3),h=Math.max(0,v/top*plotH),r=Math.min(7,h,bar/2),base=T+plotH,tip=base-h;
+      const label=`${c.name} · ${wfText(en,th)} · ${cash(v)} ${wfText('THB / pc','บาท/ชิ้น')}`,best=spread&&v===low;
+      return `<g class="sc-mark" tabindex="0" data-sc-tip="${esc(label)}" aria-label="${esc(label)}">${h?`<path d="M${x} ${base}V${tip+r}Q${x} ${tip} ${x+r} ${tip}H${x+bar-r}Q${x+bar} ${tip} ${x+bar} ${tip+r}V${base}Z" fill="url(#scg-${c.supplier})" data-sc-bar="${c.supplier}:${key}"/>`:''}<rect x="${x-1}" y="${T}" width="${bar+2}" height="${plotH}" fill="transparent"/><text x="${x+bar/2}" y="${tip-7}" text-anchor="middle" class="sc-value${best?' sc-best':''}">${cash(v)}</text></g>`;
+    }).join('')+`</g><text x="${L+g*band+band/2}" y="${H-16}" text-anchor="middle" class="sc-cat">${esc(wfText(en,th))}</text>`;
   }).join('');
-  return `<div class="sc-chart-wrap"><svg class="sc-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${wfText('Cost per piece by category for each supplier','ต้นทุนต่อชิ้นแยกหมวดของแต่ละ Supplier')}">${grid}${bars}</svg><div class="sc-tooltip" hidden></div></div>`;
+  return `<div class="sc-chart-wrap"><svg class="sc-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${wfText('Cost per piece by category for each supplier','ต้นทุนต่อชิ้นแยกหมวดของแต่ละ Supplier')}">${defs}${bands}${grid}${bars}</svg><div class="sc-tooltip" hidden></div></div>`;
 }
 
 function supplierCompareView(){
   if(portal!=='roki')return rfqDenied();
   const {families,family,columns,shown}=scData();
-  const head=heading(wfText('Requests and purchase prices','คำขอและราคาซื้อ'),wfText('Compare suppliers','เปรียบเทียบ Supplier'),wfText('Cost structure of the same part quoted by 2–4 suppliers, in four main categories. Used for analysis and negotiation; suppliers never see each other’s figures.','โครงสร้างต้นทุนของชิ้นส่วนเดียวกันจาก Supplier 2–4 เจ้า แยก 4 หมวดหลัก ใช้วิเคราะห์และต่อรองราคา โดย Supplier ไม่เห็นข้อมูลของกันและกัน'),family?`<button type="button" class="button" data-action="print">${icon('download')}${wfText('Print / save PDF','พิมพ์ / บันทึก PDF')}</button><button type="button" class="button primary" data-sc-export>${icon('download')}${wfText('Export to Excel (CSV)','ส่งออกเข้า Excel (CSV)')}</button>`:'');
+  const head=heading(wfText('Requests and purchase prices','คำขอและราคาซื้อ'),wfText('Compare suppliers','เปรียบเทียบ Supplier'),wfText('Cost structure of the same part quoted by 2–4 suppliers, in four main categories. Used for analysis and negotiation; suppliers never see each other’s figures.','โครงสร้างต้นทุนของชิ้นส่วนเดียวกันจาก Supplier 2–4 เจ้า แยก 4 หมวดหลัก ใช้วิเคราะห์และต่อรองราคา โดย Supplier ไม่เห็นข้อมูลของกันและกัน'),family?`<button type="button" class="button" data-action="print">${icon('download')}${wfText('Print / save PDF','พิมพ์ / บันทึก PDF')}</button><button type="button" class="button primary" data-sc-export>${icon('download')}${wfText('Export to Excel','ส่งออกเข้า Excel')}</button>`:'');
   if(!family)return head+`<div class="empty">${wfText('No part has quotations from two suppliers yet.','ยังไม่มีชิ้นส่วนที่มีใบเสนอราคาจาก Supplier 2 เจ้าขึ้นไป')}</div>`;
   const lowest=Math.min(...shown.map(c=>c.total));
   const filters=`<section class="panel sc-filters"><label class="reg-field"><span>${wfText('Part','ชิ้นส่วน')}</span><select data-sc-family>${families.map(f=>`<option value="${esc(f.key)}" ${f.key===family.key?'selected':''}>${esc(f.key+' · '+f.name+' — '+f.rows.length+' '+wfText('suppliers','Supplier'))}</option>`).join('')}</select></label><div class="sc-picks" role="group" aria-label="Suppliers">${columns.map(c=>`<label class="sc-pick"><input type="checkbox" data-sc-supplier="${c.supplier}" ${shown.includes(c)?'checked':''} ${columns.length<=2?'disabled':''}><i style="background:${c.color}"></i><span>${esc(c.name)}</span></label>`).join('')}</div></section>`;
@@ -69,9 +71,10 @@ function supplierCompareView(){
 }
 function scExport(){
   const {family,shown}=scData();if(!family)return;
-  const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const rows=[['Part',family.key,family.name],[],['Cost category (THB / pc)',...shown.map(c=>c.name)],['Quotation',...shown.map(c=>c.q.id)],['Effective',...shown.map(c=>c.q.effective)],...SC_GROUPS.map(([,en],g)=>[en,...shown.map(c=>c.groups[g].toFixed(2))]),['Profit & spare part',...shown.map(c=>c.profit.toFixed(2))],['Unit price',...shown.map(c=>c.total.toFixed(2))]];
-  download('supplier-comparison-'+family.key.replace(/[^\w-]+/g,'_')+'-'+TODAY+'.csv','﻿'+rows.map(r=>r.map(cell).join(',')).join('\r\n'));
+  const n=v=>Math.round(v*100)/100;
+  const rows=[['Part',family.key,family.name],[],['Cost category (THB / pc)',...shown.map(c=>c.name)],['Quotation',...shown.map(c=>c.q.id)],['Effective',...shown.map(c=>c.q.effective)],...SC_GROUPS.map(([,en],g)=>[en,...shown.map(c=>n(c.groups[g]))]),['Profit & spare part',...shown.map(c=>n(c.profit))],['Unit price',...shown.map(c=>n(c.total))]];
+  const blob=xlsxTable('Supplier comparison',rows,{bold:[0,2,rows.length-1],widths:[30,...shown.map(()=>22)]}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='webpark-supplier-comparison-'+family.key.replace(/[^\w-]+/g,'_')+'-'+TODAY+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
 }
 document.addEventListener('change',e=>{
   const el=e.target;if(route().split('/')[0]!==SC_ROUTE)return;

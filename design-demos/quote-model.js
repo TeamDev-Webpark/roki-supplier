@@ -221,11 +221,11 @@ function paperUnitPartFormat(){
   return applyLayout(cfg,'paper');
 }
 const CUSTOMER_SETS=[
-  {id:'injection',name:'Injection',format:'Single Part',layout:'sheet',note:'Sheet “single part -Inj”: PM 5% of the process cost (C), loss 3% per line, no rounding between steps.'},
-  {id:'rubber',name:'Rubber',format:'Single Part',layout:'sheet',note:'Sheet “single part -rubber”: interest 5% of each die’s cost per piece, loss 3% per line.'},
-  {id:'steel',name:'Steel',format:'Single Part',layout:'sheet',note:'Sheets “steel-com / sub part”: interest on each die, sub-part prices linked into the parent, repaid tools keep their interest.'},
-  {id:'assembly-qt',name:'Assembly · ชุดประกอบ',format:'Assembly',layout:'assy',note:'QT-ASSY.pdf: lines rounded to 2 decimals, Common / New investment, repayment, maintenance per line.'},
-  {id:'unit-part-paper',name:'Unit Part',format:'Single Part',layout:'paper',note:'QT-COMPONENT.pdf and PART STEEL.pdf: weight in g or kg, process lines with a direct cost, repayment, profit on the subtotal.'}
+  {id:'injection',name:'Single Part · ฉีดพลาสติก (Cycle Time)',format:'Single Part',layout:'sheet',note:'Sheet “single part -Inj”: PM 5% of the process cost (C), loss 3% per line, no rounding between steps.'},
+  {id:'rubber',name:'Single Part · ยาง (กรอกค่า Process ตรง)',format:'Single Part',layout:'sheet',note:'Sheet “single part -rubber”: interest 5% of each die’s cost per piece, loss 3% per line.'},
+  {id:'steel',name:'Single Part · เหล็ก (ปั๊มขึ้นรูป)',format:'Single Part',layout:'sheet',note:'Sheets “steel-com / sub part”: interest on each die, sub-part prices linked into the parent, repaid tools keep their interest.'},
+  {id:'assembly-qt',name:'ASSY · ประกอบชุดใหญ่ (Management % แยก Loss %)',format:'Assembly',layout:'assy',note:'QT-ASSY.pdf: lines rounded to 2 decimals, Common / New investment, repayment, maintenance per line.'},
+  {id:'unit-part-paper',name:'Single Part · Unit Part (ฟอร์มกระดาษ)',format:'Single Part',layout:'paper',note:'QT-COMPONENT.pdf and PART STEEL.pdf: weight in g or kg, process lines with a direct cost, repayment, profit on the subtotal.'}
 ];
 const customerFormat=c=>c.layout==='paper'?paperUnitPartFormat():applyLayout(customerSheetFormats()[c.id],c.layout);
 /* Sets: the two built-in ones (as before) plus one per customer sheet. Every version carries both formats so editors never meet a gap. */
@@ -236,7 +236,7 @@ function defaultFormulaStore(){
     {version:1,setId:'standard',effective:'2026-01-01',by:'System',at:'01 Jan 2026',reason:'Initial formulas taken from ROKI’s quotation sheets.',changes:[],formats:base},
     {version:2,setId:'assembly',effective:'2026-01-01',by:'WEBPARK',at:'01 Jan 2026',reason:'Separate assembly pricing model',changes:[],formats:assembly}
   ];
-  const sets=[{id:'standard',name:'สูตรมาตรฐานชิ้นส่วน',formats:['Single Part','Assembly'],current:1},{id:'assembly',name:'สูตรชุดประกอบ',formats:['Assembly'],current:2}];
+  const sets=[{id:'standard',name:'สูตรมาตรฐาน (ทั่วไป)',formats:['Single Part','Assembly'],current:1},{id:'assembly',name:'ASSY · ราคาผันผวน (Special Transport)',formats:['Assembly'],current:2}];
   const store={current:1,sets,versions};
   ensureCustomerSets(store);
   return store;
@@ -244,9 +244,12 @@ function defaultFormulaStore(){
 /* add the customer sets a stored library does not have yet (also used on data saved before they existed) */
 function ensureCustomerSets(store){
   const clone=o=>JSON.parse(JSON.stringify(o));
+  /* names follow the customer's presentation types; only a set still carrying its old default name is renamed */
+  const OLD={standard:['สูตรมาตรฐานชิ้นส่วน','สูตรมาตรฐาน (ทั่วไป)'],assembly:['สูตรชุดประกอบ']},NEW={standard:'สูตรมาตรฐาน (ทั่วไป)',assembly:'ASSY · ราคาผันผวน (Special Transport)'};
+  for(const [id,olds] of Object.entries(OLD)){const x=store.sets.find(s=>s.id===id);if(x&&olds.includes(x.name))x.name=NEW[id]}
   for(const c of CUSTOMER_SETS){
     const have=store.sets.find(s=>s.id===c.id);
-    if(have){if(/ตัวอย่าง QT|QT-COMPONENT|QT-ASSY \(/.test(have.name))have.name=c.name;continue}
+    if(have){if(/ตัวอย่าง QT|QT-COMPONENT|QT-ASSY \(/.test(have.name)||['Injection','Rubber','Steel','Unit Part','Assembly · ชุดประกอบ'].includes(have.name))have.name=c.name;continue}
     const version=Math.max(0,...store.versions.map(v=>v.version))+1,base=store.versions[0]?clone(store.versions[0].formats):defaultFormats();
     base[c.format]=customerFormat(c);
     store.versions.push({version,setId:c.id,effective:'2026-01-01',by:'System',at:'01 Jan 2026',reason:c.note,changes:[],formats:base});
@@ -327,6 +330,45 @@ function splitPackingTransport(cfg){
   cfg.sections=[...rest,packing,transport,...(tool?[tool]:[])];
   return true;
 }
+/* Manage fee: a percentage of the whole transport base (normal trips + special cost), on its own line instead of inside every row. */
+function transportFeeLine(cfg){
+  const s=cfg.sections.find(s=>s.key==='transport');
+  if(!s||!s.fields.some(f=>f[0]==='mgmt'))return false;
+  s.fields=s.fields.filter(f=>f[0]!=='mgmt');s.expr='(trip+extra)/qty';
+  if(s.printCols)s.printCols=s.printCols.filter(c=>c[0]!=='mgmt');
+  s.adj=[...(s.adj||[]),{key:'transportFee',label:'Manage fee',percent:0,of:'self',lock:false}];
+  return true;
+}
+const ensureTransportFee=store=>upgradeBuiltInSets(store,'transportFee',transportFeeLine,'Manage fee is one percentage on the whole transport base.');
+/* Tooling: who paid for the die. Supplier-invested keeps the sheet's rules (interest while paying off, PM after repayment).
+   WEBPARK-invested: nothing is amortised and no interest is charged; only PM Mold applies, once production passes the stated shot count. */
+function toolingInvestor(cfg){
+  const s=cfg.sections.find(s=>['equipment','investment'].includes(s.key));
+  if(!s||s.fields.some(f=>f[0]==='investor'))return false;
+  const rate=s.fields.some(f=>f[0]==='pmRate')?'pmRate':s.fields.some(f=>f[0]==='pm')&&s.fields.some(f=>f[0]==='interest')?'pm':null;
+  if(!rate)return false;                 /* sheets that charge PM as one percentage of a whole category keep that rule */
+  const base=s.fields.some(f=>f[0]==='common')?(s.fields.some(f=>f[0]==='pmBase')?'if(pmBase>0,pmBase,(common+newInv)/volume)':'(common+newInv)/volume'):'amount/volume';
+  const at=s.fields.findIndex(f=>f[0]===rate);
+  s.fields.splice(at,0,['investor','Die investor','choice',['Supplier','WEBPARK'],{def:'Supplier',by:'supplier'}],['pmAfter','PM starts after · shots','number',null,{def:0,by:'supplier'}]);
+  s.expr='if(investor>0,'+base+'*'+rate+'/100,'+s.expr+')';
+  if(s.printCols){const i=s.printCols.findIndex(c=>c[0]===rate);s.printCols.splice(i<0?s.printCols.length-1:i,0,['investor','Investor'],['pmAfter','PM after shots'])}
+  return true;
+}
+/* Sets that charge PM / interest as one percentage of a whole category (standard, injection, paper) get the same two facts per die:
+   who paid for it and whether it is repaid. A WEBPARK-paid or repaid die is no longer amortised, so it drops out of the interest base;
+   PM stays a percentage of its own base (e.g. 5 % of process cost) and starts after the stated shot count. */
+function toolingInvestorSection(cfg){
+  const s=cfg.sections.find(s=>['equipment','investment'].includes(s.key));
+  if(!s||s.fields.some(f=>f[0]==='investor')||!(s.adj||[]).some(a=>a.key==='pm')||!(s.adj||[]).some(a=>a.key==='interest'))return false;
+  const at=s.fields.length;
+  s.fields.splice(at,0,['investor','Die investor','choice',['Supplier','WEBPARK'],{def:'Supplier',by:'supplier'}],...(s.fields.some(f=>f[0]==='repaid')?[]:[['repaid','Tool repayment','choice',REPAID_OPTS,{def:REPAID_OPTS[0],by:'supplier'}]]),['pmAfter','PM starts after · shots','number',null,{def:0,by:'supplier'}]);
+  s.expr='if(investor>0,0,('+s.expr+')'+(s.expr.includes('repaid')?'':'*(1-repaid)')+')';
+  if(s.printCols){const i=s.printCols.findIndex(c=>c[0]==='amount');s.printCols.splice(i<0?s.printCols.length:i,0,['investor','Investor'],['pmAfter','PM after shots'])}
+  return true;
+}
+const ensureToolingInvestorSection=store=>upgradeBuiltInSets(store,'toolingInvestorSection',toolingInvestorSection,'Percentage-based sets also record who paid for the die, repayment and the PM shot count.');
+const ensureToolingInvestor=store=>upgradeBuiltInSets(store,'toolingInvestor',toolingInvestor,'The die investor decides whether interest or PM Mold applies; PM can start after a shot count.');
+const interestKeyOf=s=>s.fields.some(f=>f[0]==='pmRate')?'pm':'interest',pmKeyOf=s=>s.fields.some(f=>f[0]==='pmRate')?'pmRate':'pm';
 const ensureTransportSection=store=>upgradeBuiltInSets(store,'transportSplit',splitPackingTransport,'Packaging and transport are separate categories (D1, D2), placed before dies / investment (E).');
 const isTransportLine=row=>/transport|ขนส่ง|delivery|freight|truck|trip/i.test(String(row?.name||''))&&!Number(row?.pm)&&(row?.perPiece==null||Number(row.perPiece)===1);
 /* Maintenance (PM) and interest are two separate rates. Sheets that charged one combined rate keep its value under the name the
@@ -381,7 +423,7 @@ const WEBPARK_FIXED_KEYS=/^(loss|pm|pmBase|perPiece)$/;
 /* Loss and Management cost on material / component lines are the Supplier's own figures (0 %, 2 %…), never fixed. */
 const isLossColumn=(section,f)=>!!section&&['material','components'].includes(section.key)&&['loss','mgmt'].includes(f[0]);
 /* PM and interest on dies / investment: the Supplier ticks which applies and enters its percentage. */
-const isChargeColumn=(section,f)=>!!section&&['equipment','investment'].includes(section.key)&&['pm','pmRate','interest'].includes(f[0]);
+const isChargeColumn=(section,f)=>!!section&&['equipment','investment'].includes(section.key)&&['pm','pmRate','interest','investor','pmAfter'].includes(f[0]);
 function filledBy(section,f){
   const by=f[4]&&f[4].by;if(by==='roki'||by==='supplier')return by;
   if(isLossColumn(section,f)||isChargeColumn(section,f))return 'supplier';
@@ -523,6 +565,7 @@ function unfilledLine(c,issue){
 function validateCosts(c){
   for(const s of sectionsOf(c))for(const row of c[s.key]||[]){
     for(const f of s.fields){
+      if(f[0]==='pmAfter'&&row.investor==='WEBPARK'&&(Number(row[pmKeyOf(s)])>0||(s.adj||[]).some(a=>a.key==='pm')&&Number(c.pm)>0)&&!(Number(row.pmAfter)>0))return 'Enter after how many shots PM Mold starts ('+s.letter+' · '+s.label+').';
       if(isOptionalCost(s,f)){const v=row[f[0]];if(v==null||v===''||Number.isNaN(v))continue;if(typeof v!=='number'||!Number.isFinite(v)||v<0)return 'Costs must be valid non-negative numbers ('+s.letter+' · '+s.label+').';continue}
       if(f[2]==='number'){const v=row[f[0]];if(typeof v!=='number'||!Number.isFinite(v)||v<0||(isPositive(f)&&v===0))return 'Enter valid costs and positive quantities, cavity counts and volumes ('+s.letter+' · '+s.label+').'}
       else if(isRequired(f)&&!String(row[f[0]]??'').trim())return 'Complete the name or part number in each '+s.label.toLowerCase()+' row.';

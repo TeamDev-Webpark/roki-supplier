@@ -8,7 +8,7 @@ run('verify-formula-library',async({base,context})=>{
   assert.equal(await roki.evaluate(()=>canEditFormulas()),false,'Approver cannot edit formulas');assert.equal(await roki.locator('[data-add-formula-section], [data-fm-add-field]').count(),0);
   await require('./_env.cjs').switchTo(roki,base,'roki','r-issue','formulas');
   /* examples panel shows customer sheets, all matching on an untouched draft */
-  const val=await roki.locator('#formula-set option').evaluateAll(o=>(o.find(x=>/injection/i.test(x.textContent))||o[0]).value);
+  const val=await roki.locator('#formula-set option').evaluateAll(o=>(o.find(x=>/injection|ฉีดพลาสติก/i.test(x.textContent))||o[0]).value);
   await roki.locator('#formula-set').selectOption(val);
   const ex=roki.locator('#fm-examples');await ex.waitFor();
   assert.match(await ex.innerText(),/examples match|ตัวอย่างตรงกัน/);

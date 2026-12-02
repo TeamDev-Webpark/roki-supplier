@@ -90,7 +90,7 @@ function workflowNav(){
  n('file','quotes','Quotations in use','ใบเสนอราคาที่กำลังใช้','mass'),
  n('chart','supplier-compare','Compare suppliers','เปรียบเทียบ Supplier','mass'),
  n('file','sap-m07','Export to SAP (M07)','ส่งออก SAP (M07)','mass'),
- n('box','parts','Parts & assemblies','ชิ้นส่วนและชุดประกอบ','reference'),n('settings','formulas','Formula library','คลังสูตรคำนวณ','reference'),n('chart','records','Reports & history','รายงานและประวัติ','reference')]:[
+ n('box','parts','Parts & assemblies','ชิ้นส่วนและชุดประกอบ','reference'),n('users','suppliers','Supplier data','ข้อมูล Supplier','reference'),n('settings','formulas','Formula library','คลังสูตรคำนวณ','reference'),n('chart','records','Reports & history','รายงานและประวัติ','reference'),n('file','proposal','Commercial proposal','ใบเสนอโครงการ','reference')]:[
  ...task,
  n('grid','overview','Overview','ภาพรวม',''),
  n('users','rfq','RFQ invitations','RFQ ที่ได้รับเชิญ','rfq'),
@@ -114,7 +114,7 @@ function recordParentPage(page,id){
   if(['ROKI Issue','ROKI Check','ROKI Approve'].includes(q.status))return 'sent';
   return q.status==='Approved'&&priceValidity(q)==='active'?'quotes':'records';
  }
- return ({part:'parts',supplier:'records',account:'records','price-record':'records','formula-version':'formulas',reports:'records',history:'records',outbox:'records',exports:'records',suppliers:'records'})[page]||page;
+ return ({part:'parts',supplier:portal==='roki'?'suppliers':'records',account:portal==='roki'?'suppliers':'records','price-record':'records','formula-version':'formulas',reports:'records',history:'records',outbox:'records',exports:'records'})[page]||page;
 }
 function workflowCanOpen(page){
  if(page==='rfq-new')return portal==='roki'&&user.role==='Issue';

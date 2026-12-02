@@ -19,6 +19,7 @@ run('unfilled lines, profit range and special transport line',async({base,contex
  /* special transport line */
  await p.locator('[data-tab="transport"]').click();
  assert.notEqual(await p.locator('#cost-rows input[data-field="extra"]').first().getAttribute('readonly'),null,'Normal fare line takes no special cost');
+ await p.evaluate(()=>{window.formCosts.transportFee=0;refreshTotals()});   /* the sample fill picks a random manage fee */
  const before=await p.evaluate(()=>totals(window.formCosts).D2);
  await p.locator('[data-add-special]').click();const special=p.locator('#cost-rows tr.special-line');assert.equal(await special.count(),1);
  await special.locator('input[data-field="qty"]').fill('100');await special.locator('input[data-field="extra"]').fill('400');
