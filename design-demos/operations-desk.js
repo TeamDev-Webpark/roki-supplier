@@ -90,7 +90,7 @@ function workflowNav(){
  n('file','quotes','Quotations in use','ใบเสนอราคาที่กำลังใช้','mass'),
  n('chart','supplier-compare','Compare suppliers','เปรียบเทียบ Supplier','mass'),
  n('file','sap-m07','Export to SAP (M07)','ส่งออก SAP (M07)','mass'),
- n('box','parts','Parts & assemblies','ชิ้นส่วนและชุดประกอบ','reference'),n('users','suppliers','Supplier data','ข้อมูล Supplier','reference'),n('settings','formulas','Formula library','คลังสูตรคำนวณ','reference'),n('chart','records','Reports & history','รายงานและประวัติ','reference'),n('file','proposal','Commercial proposal','ใบเสนอโครงการ','reference')]:[
+ n('box','parts','Parts & assemblies','ชิ้นส่วนและชุดประกอบ','reference'),n('users','suppliers','Supplier data','ข้อมูล Supplier','reference'),n('settings','formulas','Formula library','คลังสูตรคำนวณ','reference'),n('chart','records','Reports & history','รายงานและประวัติ','reference')]:[
  ...task,
  n('grid','overview','Overview','ภาพรวม',''),
  n('users','rfq','RFQ invitations','RFQ ที่ได้รับเชิญ','rfq'),

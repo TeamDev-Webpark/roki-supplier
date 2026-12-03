@@ -723,11 +723,3 @@ a.dash-kpi:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px rgba(18
 .more-actions{margin-top:14px;border-top:1px dashed var(--line,#d6dee8);padding-top:10px}.more-actions summary{cursor:pointer;font-size:12px;color:#56677b}.more-actions .button{width:100%;margin-top:8px}
 .archived-note{border-color:#e8a0a6;background:#fdf3f3;margin:0 0 14px}
 
-/* ---------- commercial proposal ---------- */
-.prop-doc{max-width:900px;margin:0 auto;padding:28px 34px;font-size:13px;line-height:1.6}.prop-doc .prop-title{font-weight:700;font-size:22px;margin:16px 0 4px;color:var(--navy)}.prop-doc h2{font-size:14px;margin:22px 0 8px;color:var(--navy);border-bottom:1px solid #d6dee8;padding-bottom:4px}
-.prop-license{border:2px solid #1b8a5a;background:#f0faf4;border-radius:10px;padding:12px 18px;margin:16px 0}.prop-license strong{font-size:17px;color:#0b6b3f}.prop-license p{margin:4px 0 0}
-.prop-list{margin:6px 0 0 18px;padding:0}.prop-list li{margin:3px 0}
-.prop-table th,.prop-table td{padding:6px 10px;font-size:12.5px}.prop-table input{width:100%;font:inherit;padding:5px 8px;border:1px solid #c9d3df;border-radius:6px;text-align:right}.prop-table tfoot td{font-weight:600;border-top:1px solid #c9d3df}.prop-table tr.prop-grand td{font-size:14px;background:#edf5ff;color:var(--blue)}
-.prop-blank{color:#a15c00;font-style:italic}.prop-warn{color:#b4472c}
-.prop-doc [data-prop]{font:inherit;padding:5px 8px;border:1px solid #c9d3df;border-radius:6px;max-width:100%}
-@media print{.prop-doc{max-width:none;padding:0;border:0;font-size:11px}.prop-doc h2{break-after:avoid}.prop-table tr{break-inside:avoid}}

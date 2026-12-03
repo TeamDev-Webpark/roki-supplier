@@ -16,21 +16,21 @@ run('request detail previews the quotation form before and after cost entry',asy
  const link=p.locator(`[data-quote-form="${t.quote}"]`);await link.click();await p.locator('.qt-form').waitFor();
  assert(( await p.locator('.qt-title small').innerText()).startsWith(t.quote));
  await p.setViewportSize({width:1123,height:794});await p.emulateMedia({media:'print'});
- for(const [format,id] of [['portrait','Q-2026-0046'],['landscape','Q-2026-0015']]){
-  await p.goto(base+'roki.html#print/'+id);await p.locator('.qs-a4-'+format).waitFor();
+ for(const [kind,id] of [['unit','Q-2026-0046'],['assy','Q-2026-0015']]){ // every form prints A4 portrait, ASSY included
+  await p.goto(base+'roki.html#print/'+id);await p.locator('.qs-a4-portrait').waitFor();
   assert.equal(await p.locator('.qs-summary').isVisible(),false,'Summary is screen-only');
   assert(await p.locator('[data-signature-version="current"]').isVisible());
-  if(format==='portrait'){
+  if(kind==='unit'){
    assert.equal(await p.locator('.qt-cols .qt-col').count(),2,'Original and Revised are both present');
    assert.equal(await p.locator('[data-signature-version="original"]').count(),1);
    await p.setViewportSize({width:794,height:1123});
    assert(await p.locator('.qt-col .qt-table').evaluateAll(tables=>tables.every(table=>table.getBoundingClientRect().right<=table.closest('.qt-col').getBoundingClientRect().right+1)),'Cost tables fit inside their own columns at portrait width');
   }
-  const pdf=await p.pdf({preferCSSPageSize:true,printBackground:true,...(process.env.QUOTE_PRINT_SAMPLE?{path:__dirname+'/previews/webpark-quotation-a4-'+format+'.pdf'}:{})});
+  const pdf=await p.pdf({preferCSSPageSize:true,printBackground:true,...(process.env.QUOTE_PRINT_SAMPLE?{path:__dirname+'/previews/webpark-quotation-a4-'+kind+'.pdf'}:{})});
   const source=pdf.toString('latin1'),sizes=[...source.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)];
-  const dimensions=format==='portrait'?[595,842]:[842,595];
-  assert(sizes.length&&sizes.every(([,w,h])=>Math.abs(Number(w)-dimensions[0])<2&&Math.abs(Number(h)-dimensions[1])<2),`All pages must be A4 ${format}`);
-  if(format==='portrait')assert.equal(sizes.length,1,'Customer Unit Part comparison fits one A4 sheet');
+  const dimensions=[595,842];
+  assert(sizes.length&&sizes.every(([,w,h])=>Math.abs(Number(w)-dimensions[0])<2&&Math.abs(Number(h)-dimensions[1])<2),`All pages must be A4 portrait (${kind})`);
+  assert.equal(sizes.length,1,kind+' sheet fits one A4 portrait page');
  }
  // A long comparison keeps A4 page sizing instead of shrinking rows to fit one sheet.
  await p.goto(base+'roki.html#print/Q-2026-0046');

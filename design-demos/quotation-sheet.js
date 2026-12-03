@@ -104,7 +104,7 @@ function printView(id){
   const q=visibleQuotes().find(q=>q.id===id)||previewQuote(id);
   if(!q)return `<div class="empty">${wfText('Quotation unavailable for this account.','บัญชีนี้ไม่มีสิทธิ์ดูใบเสนอราคานี้')} <a href="#quotes" class="link-button">${wfText('Return to quotations','กลับรายการใบเสนอราคา')}</a></div>`;
   qsScheduleFit();
-  const orientation=q.costs.format==='Assembly'?'landscape':'portrait';
+  const orientation='portrait'; /* every customer form (PART STEEL, QT-COMPONENT, QT-ASSY) is A4 portrait */
   const item=quotationIdentity(q),sup=suppliers.find(s=>s.id===q.supplier),b=q.baseline,sig=signatures(q),tpl=templateOf(cfgOf(q.costs),q.costs.format),blank=!!q.preview||qsBlank(q.costs);
   const signed=(document,template,version)=>{
     const evidence=version==='current'?sig:signatures(document);
@@ -137,7 +137,7 @@ function printView(id){
 }
 
 /* ---------- fit the sheet to one A4 page ----------
-   The customer's forms are one A4 page per part (Unit Part portrait, ASSY landscape). The paper is laid out at print size,
+   The customer's forms are one A4 page per part (A4 portrait for every format, ASSY included). The paper is laid out at print size,
    measured, and zoomed down until it fits; the width is widened by the same factor so long lines wrap less. Below
    QS_MIN_ZOOM the text would be unreadable, so the sheet keeps that size and continues on a second page instead. */
 const QS_MIN_ZOOM=0.55;

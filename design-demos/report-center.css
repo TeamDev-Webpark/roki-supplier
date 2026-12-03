@@ -35,7 +35,10 @@
 .report-data {width:100%;font-variant-numeric:tabular-nums}
 .report-data th {background:#eef4f9;color:#40566e}
 .report-data :is(th,td) {padding:11px 14px;white-space:nowrap}
-.report-data td:last-child {white-space:normal;min-width:130px;max-width:350px;overflow-wrap:anywhere}
+.report-data td:is(.report-col-name,.report-col-company) {white-space:normal;min-width:170px;max-width:240px;line-height:1.45}
+.report-data td:is(.report-col-reason,.report-col-action) {white-space:normal;min-width:260px;max-width:340px;line-height:1.5;color:#40566e}
+.report-clamp {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;overflow-wrap:break-word}
+.report-data td.report-col-status {white-space:nowrap}
 .report-data tbody tr:nth-child(even) {background:#f8fafc}
 .report-data tbody tr:hover {background:#edf5ff}
 .report-data a {color:#0d559d;font-weight:600}

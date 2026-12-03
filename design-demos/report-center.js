@@ -195,8 +195,10 @@ function reportTable(result){
  const start=(state.page-1)*size,visible=rows.slice(start,start+size);
  const cell=(row,column,index)=>{
   const value=esc(reportValue(row,column)),numeric=typeof row[column.key]==='number';
-  const text=column.key==='status'?`<span class="report-status">${value}</span>`:index===0&&row.link?`<a href="#${esc(row.link)}">${value}</a>`:value;
-  return `<td class="${numeric?'report-number':''}">${text}</td>`;
+  /* long free text (reason, action) gets a readable column, shows at most 3 lines and keeps the full text on hover */
+  const long=['reason','action'].includes(column.key)&&value;
+  const text=column.key==='status'?`<span class="report-status">${value}</span>`:index===0&&row.link?`<a href="#${esc(row.link)}">${value}</a>`:long?`<span class="report-clamp" title="${value}">${value}</span>`:value;
+  return `<td class="report-col-${column.key}${numeric?' report-number':''}">${text}</td>`;
  };
  return `<section class="report-table-panel"><div class="report-table-heading"><div><h2>${view.title}</h2><p>${view.description}</p></div><span>${rows.length.toLocaleString()} ${rt('rows','รายการ')}</span></div>
  ${visible.length?`<div class="table-wrap" tabindex="0" aria-label="${view.title}"><table class="data-table report-data" data-no-sort><thead><tr>${view.columns.map(c=>`<th scope="col">${c.label}</th>`).join('')}</tr></thead><tbody>${visible.map(row=>`<tr ${row.link?detailRowAttrs(row.link):''}>${view.columns.map((c,i)=>cell(row,c,i)).join('')}</tr>`).join('')}</tbody></table></div>`:
