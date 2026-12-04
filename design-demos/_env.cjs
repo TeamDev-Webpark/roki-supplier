@@ -60,4 +60,23 @@ async function approveRequestAndSend(page,base){
  await switchTo(page,base,'roki','r-issue','request-register/'+id);await act('send');
  await page.goto(base+'roki.html'+(original==='#schedule'?'#schedule':'#request-tracking'));
 }
-module.exports={run,store,reset,login,switchTo,approveStep,approveRequestAndSend,assert};
+/* Supplier submits the open cost form: the reason for the price is asked in a dialog after the costs pass their checks */
+async function submitQuote(page,detail='',type='material'){
+ await page.locator('#quote-form button[type="submit"]').click();
+ await page.locator('[data-reason-dialog]').waitFor();
+ await page.locator(`[data-reason-dialog] [name="reason-type"][value="${type}"]`).check();
+ await page.locator('#reason-detail').fill(detail);
+ await page.locator('[data-reason-confirm]').click();
+ await page.locator('[data-reason-dialog]').waitFor({state:'detached'});
+}
+/* presses submit; when the costs pass and the reason dialog opens, confirms it (keeping the reason it offers, else Material) */
+async function issueQuote(page,detail){
+ await page.locator('#quote-form button[type="submit"]').click();
+ if(!await page.locator('[data-reason-dialog]').waitFor({timeout:1500}).then(()=>true,()=>false))return false;
+ if(!await page.locator('[data-reason-dialog] input:checked').count())await page.locator('[data-reason-dialog] [value="material"]').check();
+ if(detail!==undefined)await page.locator('#reason-detail').fill(detail);
+ await page.locator('[data-reason-confirm]').click();
+ await page.locator('[data-reason-dialog]').waitFor({state:'detached'});
+ return true;
+}
+module.exports={run,store,reset,login,switchTo,approveStep,approveRequestAndSend,submitQuote,issueQuote,assert};

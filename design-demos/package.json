@@ -15,7 +15,8 @@
     "verify:document-details": "node verify-document-details.cjs",
     "verify:supplier-request-policy": "node verify-supplier-request-policy.cjs",
     "verify:demo-reset": "node verify-demo-reset.cjs",
-    "verify:formula-categories": "node verify-formula-categories.cjs"
+    "verify:formula-categories": "node verify-formula-categories.cjs",
+    "verify:financial-dashboard": "node verify-financial-dashboard.cjs"
   },
   "devDependencies": {
     "playwright-core": "1.49.1"

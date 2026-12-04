@@ -1,5 +1,15 @@
 # WEBPARK sourcing workspace
 
+## Plan value and cost dashboard
+
+Open **Overview → Plan value & costs** to explore estimated purchase value by month or quarter, cost category, Supplier, work type and part. The operational dashboard is available in the adjacent **Work & requests** tab. Supplier accounts only aggregate their own company.
+
+The date range and all filters apply to KPIs, charts, rankings, details and the complete Excel export. Compare against the preceding period or the same dates last year; click a chart bar, category or ranking to drill down. Excel includes the source quotation and allocated quantities behind each value.
+
+This is a plan estimate excluding VAT: effective approved unit price × allocated plan quantity. One approved price is selected per part–Supplier pair per date, including ending dates. Annual and two-year quantities are spread evenly over 12 and 24 months, then partial months are prorated by calendar days. Plan quantities are per part–Supplier pair, preferring the quotation quantity and falling back to the part master. If a single production plan is shared by suppliers, allocate their shares in the source quantities before using the totals. RFQ records and intervals without an effective approved price or valid plan are excluded. The calculation notes show data coverage and any inferred plan periods. Cost categories, profit, spare parts and any formula adjustment reconcile to the stored approved purchase price. Price-change savings and increases hold the selected period's volume constant; they are separate from the period-to-period value change.
+
+Run `npm run verify:financial-dashboard` for numerical allocation, price changes, expiration, two-year plans, zero prices, filtering, Excel reconciliation, mobile layout and Supplier data scope.
+
 Page rendering starts after all modules have loaded (`DOMContentLoaded`). Each global view has one owner: `dashboard.js` for both overview dashboards, `schedule-register.js` for all review schedules, `quotation-sheet.js` for printed quotation forms, `document-details.js` for part/request details, and `operations-desk.js` for operational queues. Do not add fallback definitions in earlier scripts: saved sessions and direct links must show the same page as later navigation. `node verify-view-consistency.cjs` checks duplicate definitions and initial load/reload consistency across all nine accounts.
 
 Quotation forms are classified on the part master as **Single Part — QT-COMPONENT / PART STEEL** or **Assembly — QT-ASSY**. The formula library starts with these two categories and filters compatible sets. New sets inherit the selected category; existing shared sets and issued versions remain intact. Requests show the master category and offer compatible formula versions. `npm run verify:formula-categories` covers category selection, editing, creation, master validation and request compatibility.

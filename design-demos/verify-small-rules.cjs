@@ -1,5 +1,5 @@
 'use strict';
-const {run,login,store,assert}=require('./_env.cjs');
+const {run,login,store,issueQuote,assert}=require('./_env.cjs');
 /* Meeting 3: unfilled added lines block saving, profit is 0.00-15.00, special transport is its own removable line. */
 run('unfilled lines, profit range and special transport line',async({base,context})=>{
  const p=await context.newPage();await p.setViewportSize({width:1500,height:1100});await login(p,base,'supplier','s1-issue','approvals');
@@ -11,7 +11,7 @@ run('unfilled lines, profit range and special transport line',async({base,contex
  await p.locator('[data-action="save-draft"]').click();assert.equal(await saved(),undefined,'Draft blocked');
  assert.equal(await p.locator('#cost-rows tr.row-error').count(),1,'The empty line is highlighted');
  await p.locator('#cost-rows tbody tr').last().locator('input[data-field="name"]').fill('Only a name');
- await p.locator('#quote-form button[type="submit"]').click();assert.equal(await saved(),undefined,'Issue blocked');
+ await issueQuote(p);assert.equal(await saved(),undefined,'Issue blocked');
  await p.locator('#cost-rows [data-remove]').last().click();
  /* profit range */
  for(const bad of ['15.5','6.125']){await p.locator('#profit').fill(bad);await p.locator('[data-action="save-draft"]').click();assert.equal(await saved(),undefined,'Profit '+bad+' refused')}
@@ -27,6 +27,6 @@ run('unfilled lines, profit range and special transport line',async({base,contex
  await special.locator('[data-remove]').click();assert(Math.abs(await p.evaluate(()=>totals(window.formCosts).D2)-before)<0.011,'Removed when back to normal');
  await p.locator('[data-add-special]').click();await p.locator('[data-action="save-draft"]').click();assert.equal(await saved(),undefined,'An empty special line blocks saving');
  await p.locator('#cost-rows tr.special-line input[data-field="extra"]').fill('200');
- await p.locator('#quote-form button[type="submit"]').click();
+ await issueQuote(p);
  const q=await saved();assert.equal(q?.status,'Supplier approval');assert.equal(q.costs.profit,6.25);assert.equal(q.costs.transport.filter(r=>r.special).length,1);
 });

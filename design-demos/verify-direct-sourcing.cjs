@@ -1,5 +1,5 @@
 'use strict';
-const {run,login,switchTo,store,approveStep,assert}=require('./_env.cjs');
+const {run,login,switchTo,store,approveStep,submitQuote,assert}=require('./_env.cjs');
 run('direct sourcing, formula libraries and fixed blank forms',async({base,context})=>{
  const p=await context.newPage();await login(p,base,'roki','r-issue','formulas');
  const initial=await store(p),original=initial.quotes.find(q=>q.status==='Approved');
@@ -36,7 +36,7 @@ run('direct sourcing, formula libraries and fixed blank forms',async({base,conte
  assert.equal((await store(p)).quotes.find(q=>q.id===qid).status,'Draft','Incomplete costs can be saved as a draft');
  await p.locator('[data-edit]').first().click();
  await p.evaluate(()=>{const c=window.formCosts;for(const s of sectionsOf(c))for(const r of c[s.key])for(const f of s.fields){if(f[2]==='number'&&r[f[0]]==null)r[f[0]]=f[0]==='rate'?20:100;if(f[2]!=='number'&&isRequired(f)&&!r[f[0]])r[f[0]]='Verified '+f[0]}render()});
- await p.locator('#remark').fill('Verified material rates and process costs for the next production quarter.');await p.locator('#quote-form button[type="submit"]').click();
+ await submitQuote(p,'Verified material rates and process costs for the next production quarter.');
  assert.equal((await store(p)).quotes.find(q=>q.id===qid).status,'Supplier approval');
  await switchTo(p,base,'supplier',notice.supplier+'-approve','quote/'+qid);await approveStep(p);
  assert.equal((await store(p)).quotes.find(q=>q.id===qid).status,'ROKI Issue','Supplier approval goes to WEBPARK Issue');

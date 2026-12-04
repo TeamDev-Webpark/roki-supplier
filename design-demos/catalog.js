@@ -76,10 +76,10 @@ function partsSelect(key,label,all,options){
 }
 function partsFilterBar(){
   const sets=[...FORMULAS.sets.map(s=>[s.id,s.name]),['none',wfText('No formula set','ยังไม่กำหนดสูตร')]];
-  const cadences=[...new Set(currentItems().map(i=>String(i.cadence||3)))].sort((a,b)=>a-b);
+  const cadences=['1','3'];
   return partsSelect('type',wfText('Part type','ประเภทงาน'),wfText('All part types','ทุกประเภทงาน'),PART_TYPES.map(t=>[t.id,partTypeName(t)]))
     +partsSelect('set',wfText('Formula set','ชุดสูตร'),wfText('All formula sets','ทุกชุดสูตร'),sets)
-    +partsSelect('stage',wfText('Category','หมวดรายการ'),wfText('All categories (RFQ / New Part / Mass)','ทุกหมวด (RFQ / New Part / Mass)'),[['mass','Mass Production'],['newpart','New Part'],['rfq','RFQ']])
+    +partsSelect('stage',wfText('Category','หมวดรายการ'),wfText('All categories (RFQ / New Part / Mass)','ทุกหมวด (RFQ / New Part / Mass)'),[['mass','Mass Production'],['newpart','New Part'],['rfq','RFQ'],['sourcing',wfText('No supplier yet','ยังไม่มี Supplier')]])
     +partsSelect('price',wfText('Approved price','ราคาอนุมัติ'),wfText('With or without price','ราคา: ทั้งหมด'),[['yes',wfText('Has an approved price','มีราคาอนุมัติ')],['no',wfText('No approved price yet','ยังไม่มีราคาอนุมัติ')]])
     +partsSelect('schedule',wfText('Next review','ทบทวนครั้งถัดไป'),wfText('Any review date','รอบทบทวน: ทั้งหมด'),[['due',wfText('Due within 30 days','ถึงรอบภายใน 30 วัน')],['later',wfText('Later than 30 days','เกิน 30 วัน')],['none',wfText('Not scheduled','ยังไม่มีกำหนด')]])
     +partsSelect('cadence',wfText('Review interval','ความถี่ทบทวน'),wfText('Any interval','ความถี่: ทั้งหมด'),cadences.map(c=>[c,wfText('Every '+c+' month(s)','ทุก '+c+' เดือน')]));
@@ -98,7 +98,7 @@ function parts(){
   const page=deskPage(sorted,state);
   return heading('Part master',roki?'Parts & assemblies':'My parts',roki?'Create parts and assemblies, import them from a file, and link each one to its suppliers. Prices come from approved quotations.':'Current approved prices and review dates for each item–supplier pair.',manage?actionButton('Import from file','import-parts')+actionButton('Add part','add-part',true):'')
   +(roki?'':'<div class="highlight-note blue">These are the parts ROKI has assigned to your company. You can prepare a quotation for a part only after ROKI sends a price update request for it.</div>')+`<section class="panel"><div class="filters parts-filters"><div class="search">${icon('search')}<input id="search" value="${esc(search)}" placeholder="Search part, RTP code or supplier…"></div>${roki?`<select id="supplier-filter"><option value="">All suppliers</option>${suppliers.map(s=>`<option value="${s.id}" ${filterSupplier===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`:''}<select id="format-filter"><option value="">All formats</option>${FORMAT_NAMES.map(f=>`<option value="${f}" ${formatFilter===f?'selected':''}>${f}</option>`).join('')}</select>${partsFilterBar()}</div><div class="parts-count"><span>${wfText(`Showing ${items.length} of ${currentItems().length} parts`,`แสดง ${items.length} จาก ${currentItems().length} ชิ้นส่วน`)}</span>${filtered?`<button type="button" class="link-button" data-parts-clear>${wfText('Clear all filters','ล้างตัวกรองทั้งหมด')}</button>`:''}</div>`
-  +`<div class="table-wrap"><table class="data-table" data-sort-page="parts"><thead><tr><th>Part / item code</th><th>Supplier</th><th>Format</th><th>RTP code</th><th class="num">Approved · THB</th><th>Last update</th><th>Next review</th>${roki?'<th></th>':'<th>Price request</th>'}</tr></thead><tbody>${page.items.map(i=>`<tr ${detailRowAttrs('part/'+i.id)}><td><strong>${detailRecordLink('part/'+i.id,i.code)}</strong><small>${esc(i.name)}</small>${childrenHtml(i)}</td><td>${esc(supplierName(i.supplier))}</td><td>${esc(i.format)}${i.formulaSet?`<small>${esc(FORMULAS.sets.find(x=>x.id===i.formulaSet)?.name||i.formulaSet)}</small>`:''}<span class="desk-tags">${partTypeBadge(i)}${itemStage(i)==='mass'?'':stageBadge(i)}</span></td><td>${esc(i.rtp||'—')}</td><td class="num price">${priceText(i)}</td><td>${date(i.last)}</td><td>${i.next?`${date(i.next)}<small>${cadenceText(i.cadence)}</small>`:statusPill('Not scheduled','gray')}</td>${manage?`<td><button class="date-button" data-edit-part="${i.id}">Edit</button></td>`:`<td>${roki?'':requestCell(i)}</td>`}</tr>`).join('')}</tbody></table>${!items.length?'<div class="empty">No parts match this view.</div>':''}</div>${deskPager('parts',items.length,page.pages)}</section>`;
+  +`<div class="table-wrap"><table class="data-table" data-sort-page="parts"><thead><tr><th>Part / item code</th><th>Supplier</th><th>Format</th><th>RTP code</th><th class="num">Approved · THB</th><th>Last update</th><th>Next review</th>${roki?'<th></th>':'<th>Price request</th>'}</tr></thead><tbody>${page.items.map(i=>`<tr ${detailRowAttrs('part/'+i.id)}><td><strong>${detailRecordLink('part/'+i.id,i.code)}</strong><small>${esc(i.name)}</small>${childrenHtml(i)}</td><td>${i.supplier?esc(supplierName(i.supplier)):`<span class="muted-note">${wfText('No supplier yet','ยังไม่มี Supplier')}</span>${openRfqFor(i.code)?`<small><a class="link-button" href="#rfq/${openRfqFor(i.code).id}">RFQ ${openRfqFor(i.code).id}</a></small>`:''}`}</td><td>${esc(i.format)}${i.formulaSet?`<small>${esc(FORMULAS.sets.find(x=>x.id===i.formulaSet)?.name||i.formulaSet)}</small>`:''}<span class="desk-tags">${partTypeBadge(i)}${itemStage(i)==='mass'?'':stageBadge(i)}</span></td><td>${esc(i.rtp||'—')}</td><td class="num price">${priceText(i)}</td><td>${date(i.last)}</td><td>${i.next?`${date(i.next)}<small>${cadenceText(i.cadence)}</small>`:statusPill('Not scheduled','gray')}</td>${manage?`<td><button class="date-button" data-edit-part="${i.id}">Edit</button></td>`:`<td>${roki?'':requestCell(i)}</td>`}</tr>`).join('')}</tbody></table>${!items.length?'<div class="empty">No parts match this view.</div>':''}</div>${deskPager('parts',items.length,page.pages)}</section>`;
 }
 
 /* ---------- add / edit a part ---------- */
@@ -119,7 +119,7 @@ function partDialog(id){
   <div class="field"><label for="pf-type">${wfText('Part type','ประเภทงาน')}</label><select id="pf-type">${partTypeOptions(it?partTypeOf(it)?.id:'',wfText('Choose a part type','เลือกประเภทงาน'))}</select><small>${wfText('Sets the form category and calculation formula for this part.','กำหนดประเภทฟอร์มและสูตรคำนวณของชิ้นส่วนนี้')}</small></div>
   <div class="field"><label for="pf-format">${wfText("Quotation form category *","ประเภทฟอร์มใบเสนอราคา *")}</label><select id="pf-format" ${it&&codeHasQuotes(it.code)?'disabled':''}>${it?'':`<option value="">${wfText("Select a form category","เลือกประเภทฟอร์ม")}</option>`}${FORMAT_NAMES.map(f=>`<option value="${f}" ${it?.format===f?'selected':''}>${esc(quotationFormLabel(f))}</option>`).join('')}</select><small>${wfText("Set the main form here. Its formula and version are chosen when creating a request. Existing quoted parts keep their category.","กำหนดประเภทหลักที่นี่ แล้วเลือกสูตรและเวอร์ชันตอนสร้างคำขอ รายการที่มีใบเสนอราคาแล้วจะคงประเภทเดิม")}</small></div>
   <div class="field"><label for="pf-formula-set">${wfText('Formula set for this part','ชุดสูตรของชิ้นส่วนนี้')} <span class="req">*</span></label><select id="pf-formula-set">${partFormulaOptions(it?.format||'',it?.formulaSet)}</select><small>${wfText('Chosen once here and used for every request of this part, so it is not asked again (Injection, Rubber, Steel, QT-ASSY…).','เลือกครั้งเดียวที่นี่ ใช้กับทุกคำขอของชิ้นส่วนนี้ ไม่ต้องเลือกซ้ำ (Injection, Rubber, Steel, QT-ASSY…)')}</small></div>
-  <div class="field"><label for="pf-supplier">Supplier *</label><select id="pf-supplier" ${it?'disabled':''}>${it?'':'<option value="">Select a supplier</option>'}${supplierOpts}</select></div>
+  <div class="field"><label for="pf-supplier">Supplier</label><select id="pf-supplier" ${it&&it.supplier?'disabled':''}>${it&&it.supplier?'':`<option value="">${wfText('No supplier yet · choose one through an RFQ','ยังไม่มี Supplier · คัดเลือกผ่าน RFQ')}</option>`}${supplierOpts}</select><small>${wfText('Leave empty for a new part that still needs a supplier; create an RFQ for it afterwards.','เว้นว่างได้สำหรับชิ้นส่วนใหม่ที่ยังไม่มีผู้ขาย แล้วสร้าง RFQ จากชิ้นส่วนนี้ภายหลัง')}</small></div>
   <div class="field"><label for="pf-family">${wfText("Part family / common reference","รหัสกลุ่มชิ้นส่วนกลาง")}</label><input id="pf-family" maxlength="80" value="${esc(it?familyKey(it):'')}"><small>${wfText("Use the same family for equivalent parts with different supplier item codes. Leave empty to use the part code.","ใช้รหัสกลุ่มเดียวกันสำหรับชิ้นส่วนเทียบเท่าที่คนละ Item Code เว้นว่างเพื่อใช้รหัสชิ้นส่วน")}</small></div><div class="field"><label for="pf-rtp">RTP code</label><input id="pf-rtp" maxlength="40" value="${esc(it?.rtp||'')}"></div>
   <div class="field"><label for="pf-drawing">Rev. no. / drawing</label><input id="pf-drawing" maxlength="80" value="${esc(it?.drawing||'')}"></div>
   <div class="field"><label for="pf-qty">Quantity per year · pcs</label><input id="pf-qty" type="number" min="0" step="1" value="${esc(it?.qty??'')}"></div></div>
@@ -130,12 +130,13 @@ function partDialog(id){
 function savePart(){
   if(portal!=='roki'||user?.role!=='Issue')return;
   const v=id=>document.getElementById(id).value.trim(),edit=partEdit?db.items.find(i=>i.id===partEdit):null;
-  const code=edit?edit.code:v('pf-code'),name=v('pf-name'),supplier=edit?edit.supplier:v('pf-supplier');
+  const code=edit?edit.code:v('pf-code'),name=v('pf-name'),supplier=edit?.supplier||v('pf-supplier')||null;
   const format=document.getElementById('pf-format').disabled?edit.format:v('pf-format');
   if(!FORMAT_NAMES.includes(format))return toast(wfText('Select a quotation form category.','เลือกประเภทฟอร์มใบเสนอราคา'));
   if(!code||!name)return toast('Enter a part code and a part name.');
-  if(!supplier||!suppliers.some(s=>s.id===supplier))return toast('Select a supplier for this part.');
-  if(!edit&&db.items.some(i=>i.code===code&&i.supplier===supplier))return toast('This part is already linked to this supplier.');
+  if(supplier&&!suppliers.some(s=>s.id===supplier))return toast('Select a supplier for this part.');
+  if(db.items.some(i=>i!==edit&&i.code===code&&(i.supplier===supplier||!supplier||itemStage(i)==='sourcing')&&!i.rfqClosed))return toast(supplier?wfText('This part is already linked to this supplier.','ชิ้นส่วนนี้ผูกกับ Supplier รายนี้แล้ว'):wfText('This part code is already in the list.','รหัสชิ้นส่วนนี้มีอยู่ในรายการแล้ว'));
+  if(edit&&!edit.supplier&&supplier&&openRfqFor(code))return toast(wfText('An RFQ is open for this part; its winner becomes the supplier.','ชิ้นส่วนนี้มี RFQ ที่เปิดอยู่ ผู้ชนะ RFQ จะเป็น Supplier'));
   const sameCode=db.items.filter(i=>i.code===code);
   if(!edit&&sameCode.length&&sameCode[0].format!==format)return toast('This part code already exists in a different format.');
   const formulaSet=v('pf-formula-set')||null;if(!formulaSet)return toast(wfText('Choose the formula set for this part.','เลือกชุดสูตรของชิ้นส่วนนี้'));if(!FORMULAS.sets.some(s=>s.id===formulaSet&&s.formats.includes(format)))return toast(wfText('Choose a formula set that matches the form category.','เลือกชุดสูตรที่ตรงกับประเภทฟอร์ม'));
@@ -144,15 +145,16 @@ function savePart(){
   const kids=parseChildList(document.getElementById('pf-children').value,code);if(kids.error)return toast(kids.error);
   const cadence=edit?.cadence||3;   /* review interval and first review are set on the First review cycle page */
   const pair=edit||{id:nextItemId(),code,supplier,price:null,last:null,next:null};
-  Object.assign(pair,{rtp:v('pf-rtp'),qty,cadence,partType:v('pf-type')||pair.partType});
+  Object.assign(pair,{rtp:v('pf-rtp'),qty,cadence,partType:v('pf-type')||pair.partType,supplier});
+  if(supplier){if(pair.lifecycle==='sourcing')delete pair.lifecycle}else pair.lifecycle='sourcing';   /* no supplier yet: picked in an RFQ */
   for(const i of [pair,...sameCode]){i.family=v('pf-family')||code;i.name=name;i.format=format;i.drawing=v('pf-drawing');i.children=structuredClone(kids.list);i.formulaSet=formulaSet}
   if(!edit)db.items.push(pair);
-  if(document.getElementById('pf-create-children')?.checked)for(const ch of kids.list){
+  if(supplier&&document.getElementById('pf-create-children')?.checked)for(const ch of kids.list){
     if(db.items.some(x=>x.code===ch.code&&x.supplier===supplier))continue;
     const known=db.items.find(x=>x.code===ch.code);   /* one row per component, so the sub-part can be priced and linked into this part */
     db.items.push({id:nextItemId(),code:ch.code,name:known?known.name:ch.code,supplier,format:known?known.format:'Single Part',family:known?familyKey(known):ch.code,rtp:'',drawing:known?.drawing||'',qty:0,cadence:3,next:null,price:null,last:null,children:[]});
   }
-  audit((edit?'Updated part · ':'Added part · ')+code+' / '+supplierName(supplier));
+  audit((edit?'Updated part · ':'Added part · ')+code+' / '+(supplierName(supplier)||'no supplier yet'));
   if(!persistOrWarn())return;
   closeDialog();render();toast(edit?'Part saved.':'Part added.');
 }
@@ -315,7 +317,7 @@ function saveScheduleAdd(){
   if(portal!=='roki'||user?.role!=='Issue')return;
   const ids=saRows().filter(r=>!r.hidden&&r.querySelector('[data-sa]').checked).map(r=>r.querySelector('[data-sa]').dataset.sa);
   if(!ids.length)return toast('Select at least one part.');
-  const cad=Number(document.getElementById('sa-cadence').value)||3,nextInput=document.getElementById('sa-next').value;
+  const cad=Number(document.getElementById('sa-cadence').value)===1?1:3,nextInput=document.getElementById('sa-next').value;
   for(const id of ids){const it=db.items.find(i=>i.id===id);if(!it)continue;it.cadence=cad;it.next=nextInput||addMonths(it.last||TODAY,cad)}
   audit(`Added ${ids.length} item–supplier pairs to the price update schedule`);
   if(!persistOrWarn())return;closeDialog();render();toast('Added to the schedule. No notification was sent.');
@@ -328,7 +330,7 @@ function editSchedule(id){
 function saveScheduleEdit(){
   if(portal!=='roki'||user?.role!=='Issue')return;const item=db.items.find(i=>i.id===scheduleEdit),value=document.getElementById('next-review').value;
   if(!item)return;if(!value)return toast('Choose a next review date.');
-  item.next=value;item.cadence=Number(document.getElementById('cadence').value);
+  item.next=value;item.cadence=Number(document.getElementById('cadence').value)===1?1:3;
   audit('Updated price review schedule · '+item.code+' / '+supplierName(item.supplier));
   if(!persistOrWarn())return;closeDialog();render();toast('Schedule saved. No notification was sent.');
 }

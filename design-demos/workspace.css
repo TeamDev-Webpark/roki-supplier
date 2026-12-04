@@ -641,6 +641,7 @@ a.dash-kpi:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px rgba(18
 /* ---------- categories: RFQ / New Part / Mass Production, part types ---------- */
 .badge.part-type{background:#eef3fb;color:#1f4a80;border:1px solid #cfdef1;font-size:11px}
 .stage-badge{font-size:11px}
+.rfq-part-facts{padding:18px 0 22px}.rfq-part-facts dd{font-size:13px}[data-rfq-part-facts]>.muted-note{margin:12px 0 18px}
 .rfq-invite{border:1px solid var(--line,#d6dee8);border-radius:10px;padding:12px 16px;display:grid;gap:8px;margin:14px 0}.rfq-invite legend{font-weight:600;font-size:13px;padding:0 6px}
 .rfq-award{border:1px solid #bcd7f5;background:#f7fbff;margin-bottom:14px}.rfq-winners{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 14px}
 /* RFQ detail: summary, selection and supplier offers */
@@ -723,3 +724,50 @@ a.dash-kpi:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px rgba(18
 .more-actions{margin-top:14px;border-top:1px dashed var(--line,#d6dee8);padding-top:10px}.more-actions summary{cursor:pointer;font-size:12px;color:#56677b}.more-actions .button{width:100%;margin-top:8px}
 .archived-note{border-color:#e8a0a6;background:#fdf3f3;margin:0 0 14px}
 
+/* ---------- PM Mold shot counter (pm-mold.js) ---------- */
+.pm-table td small{display:block;margin-top:3px;color:#5b6f84;font-size:11px}
+.pm-progress{height:8px;min-width:120px;background:#e3eaf2;border-radius:5px;overflow:hidden}
+.pm-progress span{display:block;height:100%;background:#3477ac;border-radius:5px}
+.pm-progress.done span{background:#c27c0e}
+.pm-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;align-items:end;margin:16px 0 4px;padding:14px 16px;border:1px solid #dce5ed;border-radius:10px;background:#f8fafc}
+.pm-form .field{margin:0}.pm-form .field small{color:#5b6f84}
+.pm-form .error{grid-column:1/-1;margin:0}
+.pm-subhead{font-size:14px;margin:18px 0 8px}
+/* ---------- reason for the price (quote-reasons.js): ROKI's "APPROVED BY PUR." stamp choices ---------- */
+.reason-picker{border:0;margin:0 0 16px;padding:0;min-width:0}
+.reason-picker legend{font-weight:600;font-size:13px;margin-bottom:8px;padding:0}
+.reason-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+.reason-option{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid #cdd9e6;border-radius:9px;background:#fff;cursor:pointer;font-size:13px;line-height:1.35}
+.reason-option:hover{border-color:#7aa3c9;background:#f6f9fd}
+.reason-option input{width:17px;height:17px;margin:0;flex:none;accent-color:#153759}
+.reason-option:has(input:checked){border-color:#153759;background:#eaf1f8;box-shadow:inset 0 0 0 1px #153759;font-weight:600}
+.reason-option:has(input:focus-visible){outline:2px solid #1764b6;outline-offset:2px}
+.qs-reasons{display:inline-flex;flex-wrap:wrap;gap:2px 12px;vertical-align:top}
+.qs-reason{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#5b6f84}
+.qs-reason i{display:inline-grid;place-items:center;width:10px;height:10px;border:1px solid #33475c;font-style:normal;font-size:9px;line-height:1;font-weight:700}
+.qs-reason.on{color:#10263d;font-weight:700}
+.qs-reason-detail{display:block;margin-top:3px}
+.reason-dialog{width:min(760px,calc(100vw - 32px))}
+.reason-dialog .reason-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.reason-options.single{grid-template-columns:1fr}
+.reason-option.same{border-color:#9cc3a8;background:#f3faf5}
+.reason-option.same:has(input:checked){border-color:#1b7a43;background:#e6f4ea;box-shadow:inset 0 0 0 1px #1b7a43}
+.reason-or{margin:8px 0;text-align:center;font-size:12px;color:#5b6f84}
+.reason-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:0 0 16px;padding:12px 16px;border-radius:10px;background:#f1f5f9;font-size:13px;color:#40566e}
+.reason-price strong{font-size:20px;color:#10263d;font-variant-numeric:tabular-nums}
+.reason-price em{font-style:normal;font-weight:700}
+.reason-price.up em{color:#b4472c}.reason-price.down em{color:#1b7a43}
+.reason-price.same{background:#e6f4ea}
+.reason-note{display:flex;gap:8px;align-items:flex-start;margin:0 0 16px;padding:10px 14px;border-radius:9px;background:#f1f5f9;font-size:13px;color:#40566e}
+.reason-note svg{flex:none;margin-top:2px}
+.qs-reason.on i{background:#10263d;color:#fff}
+/* ---------- fill with the previous price (prev-costs.js) ---------- */
+.prev-fill-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;margin:12px 20px 14px;padding:8px 10px;border:1px solid #e0e7f0;border-radius:7px;background:#f8fafc}
+.prev-fill-bar label{display:flex;align-items:center;gap:7px;margin:0;font-size:11px;font-weight:500;line-height:1.5;color:#526780;white-space:nowrap}
+.prev-fill-bar label .icon{width:15px;height:15px;flex-shrink:0;color:#7890ac}
+.prev-fill-bar select{display:block;width:100%;min-width:0;max-width:none;height:34px;margin:0;border:1px solid #d9e2ed;border-radius:5px;background:#fff;padding:5px 26px 5px 10px;font:inherit;font-size:11px;color:#455d78;text-overflow:ellipsis;cursor:pointer}
+.prev-fill-bar .button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:0;height:34px;padding:6px 12px;border:1px solid #ceddf0;border-radius:5px;background:#edf4ff;font-size:11px;font-weight:600;line-height:1.5;color:#215b9b;white-space:nowrap}
+.prev-fill-bar .button .icon{width:14px;height:14px}.prev-fill-bar .button:hover{border-color:#a6c3e7;background:#e1edfc}
+.prev-fill-bar :is(select,button):focus-visible{outline:2px solid #629bdc;outline-offset:2px}
+.prev-fill-bar small{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media(max-width:650px){.prev-fill-bar{grid-template-columns:minmax(0,1fr) auto;gap:7px 8px;margin:10px 14px 12px}.prev-fill-bar label{grid-column:1/-1}.prev-fill-bar .button{padding:6px 10px}}

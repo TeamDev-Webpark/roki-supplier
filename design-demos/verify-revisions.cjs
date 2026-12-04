@@ -1,7 +1,7 @@
 'use strict';
 /* Quotation editor and revision rules: live calculation, validation, remarks kept across tabs,
    revision snapshots, mandatory return reason, persistence, comparison view and approved-only export. */
-const {run,store,reset,login,assert}=require('./_env.cjs');
+const {run,store,reset,login,submitQuote,assert}=require('./_env.cjs');
 const fs=require('node:fs');
 /* Q-2026-0105 is a returned Assembly quotation for supplier 1 (general chemicals). Its approved baseline is Q-2026-0015 at 51.03. */
 run('verify-revisions',async({base,context,shot})=>{
@@ -12,13 +12,13 @@ run('verify-revisions',async({base,context,shot})=>{
   await page.locator('[data-edit]').first().click();
   assert.equal(await page.locator('[data-total]').innerText(),'52.18');
   assert.match(await page.locator('#cost-summary').innerText(),/51\.03/,'Shows the last approved price');
-  await page.locator('#remark').fill('Revised yearly production volume after ROKI correction request.');
+  
   await page.locator('[data-tab="components"]').click();
   await page.locator('[data-cost="0"][data-field="rate"]').fill('20');
   assert.equal(await page.locator('[data-total]').innerText(),'54.19','Component A: (20+12)×1.005, B 11.33, C 8.00, D 1.00, E 0.50, F 1.20');
   await page.locator('[data-tab="process"]').click();
   await page.locator('[data-cost="0"][data-field="cavity"]').fill('0');
-  await page.locator('button[type="submit"]').click();
+  await submitQuote(page,'Revised yearly production volume after ROKI correction request.');
   assert.equal(await page.locator('[data-cost="0"][data-field="cavity"]').evaluate(el=>el.checkValidity()),false,'Zero cavity is rejected');
   assert.match(await page.evaluate(()=>location.hash),/^#edit/,'Stays on the editor');
   await page.locator('[data-cost="0"][data-field="cavity"]').fill('1');

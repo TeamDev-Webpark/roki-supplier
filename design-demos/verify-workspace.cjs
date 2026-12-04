@@ -2,7 +2,7 @@
 /* End-to-end workflow across both portals:
    manual notification → supplier request → Issue → Supplier Approve → ROKI Issue → Check → Approve,
    plus supplier isolation, role gates, e-sign trail, history, emails, schedule edits and mobile layout. */
-const {run,store,reset,login,approveStep,approveRequestAndSend,assert}=require('./_env.cjs');
+const {run,store,reset,login,approveStep,approveRequestAndSend,submitQuote,assert}=require('./_env.cjs');
 run('verify-workspace',async({base,context,shot})=>{
   const roki=await context.newPage(),supplier=await context.newPage();
   const switchAccount=async(page,account)=>{await page.locator('[data-action="logout"]').click();await page.locator('#demo-account').selectOption(account);await page.locator('[data-action="login"]').click();await page.locator('.content').waitFor()};
@@ -25,8 +25,8 @@ run('verify-workspace',async({base,context,shot})=>{
   assert.equal(await supplier.getByText('17230-KWN-9000',{exact:false}).count(),0,'Other supplier’s part must not be visible');
   await supplier.locator('[data-request]').click();
   assert.match(await supplier.locator('#cost-summary').innerText(),/Last approved/,'Editor starts from the last approved quotation');
-  await supplier.locator('#remark').fill('Verified end-to-end cost revision for the selected supplier request.');
-  await supplier.locator('button[type="submit"]').click();await supplier.locator('.status-strip').waitFor();
+  
+  await submitQuote(supplier,'Verified end-to-end cost revision for the selected supplier request.');await supplier.locator('.status-strip').waitFor();
   assert.match(await supplier.locator('.status-strip').innerText(),/Supplier approval/);
   const qid=(await supplier.evaluate(()=>location.hash)).split('/')[1];assert(/^Q-2026-\d{4}$/.test(qid),'Sequential quotation number: '+qid);
   assert.equal(await supplier.locator('[data-transition="advance"]').count(),0,'Issuer must not approve');

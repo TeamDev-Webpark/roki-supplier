@@ -1,5 +1,5 @@
 'use strict';
-const {run,login,switchTo,store,approveStep,assert}=require('./_env.cjs');
+const {run,login,switchTo,store,approveStep,submitQuote,assert}=require('./_env.cjs');
 run('RFQ target prices, reference snapshots and quotation links at every step',async({base,context})=>{
  await context.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
  const p=await context.newPage();await login(p,base,'roki','r-issue','request-new');
@@ -40,12 +40,12 @@ run('RFQ target prices, reference snapshots and quotation links at every step',a
  await switchTo(p,base,'supplier','s1-issue','request-detail/'+n.id+'/'+parts[0].id);
  assert.equal(await p.locator('.rfq-price-table,[data-rfq-target]').count(),0,'Internal targets stay out of Supplier UI');
  assert.equal(await p.locator('[data-document-kind="reference"] [data-quote-access]').count(),1);
- await p.locator(`[data-request="${n.id}"]`).first().click();await p.locator('#remark').fill('Material quotation reviewed; existing rates retained for the next production quarter.');
+ await p.locator(`[data-request="${n.id}"]`).first().click();
  await p.locator('[data-action="save-draft"]').click();const qid=await p.evaluate(()=>location.hash.split('/')[1]);
  assert((await store(p)).quotes.some(q=>q.id===qid&&q.status==='Draft'),'Supplier draft created');
  await switchTo(p,base,'roki','r-check','request-register/'+id);
  assert.equal(await p.locator(`[data-document-kind="response"] [data-quote-access="${qid}"]`).count(),0,'Supplier draft remains private');
- await switchTo(p,base,'supplier','s1-issue','quote/'+qid);await p.locator('[data-edit]').first().click();await p.locator('#quote-form button[type="submit"]').click();
+ await switchTo(p,base,'supplier','s1-issue','quote/'+qid);await p.locator('[data-edit]').first().click();await submitQuote(p,'Material quotation reviewed; existing rates retained for the next production quarter.');
  await switchTo(p,base,'supplier','s1-approve','quote/'+qid);await approveStep(p);
  for(const account of ['r-issue','r-check','r-approve']){
   await switchTo(p,base,'roki',account,'request-register/'+id);

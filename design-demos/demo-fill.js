@@ -59,6 +59,7 @@
     if('transportFee' in c)c.transportFee=pick([0,3,7]);
     render();
     const set=(id,v)=>{const el=document.getElementById(id);if(el&&!el.readOnly&&!el.disabled)setValue(el,v)};
+    const reason=document.getElementById('reason-type');if(reason&&!reason.value)reason.value='material';
     set('remark',text('remark'));set('supplierRef',text('supplierref'));
     document.getElementById('remark')?.scrollIntoView?.({block:'center'});
   }

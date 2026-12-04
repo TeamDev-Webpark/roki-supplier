@@ -45,7 +45,7 @@ function deskPendingPair(itemId){const row=deskCurrentPair(itemId);return row&&!
 function deskDraftFor(itemId){return db.priceRequests.find(r=>r.items.includes(itemId)&&rfqDelivery(r)!=='Sent'&&!['Cancelled','Rejected'].includes(r.status))}
 function deskFirstTime(i){return !db.quotes.some(q=>q.item===i.id)&&!db.notifications.some(n=>n.items.includes(i.id))}
 function deskDueParts(){return db.items.filter(i=>i.next&&i.next<=TODAY&&!deskFirstTime(i)&&!deskPendingPair(i.id))}
-function deskNewParts(){return db.items.filter(i=>deskFirstTime(i)&&!deskPendingPair(i.id))}
+function deskNewParts(){return db.items.filter(i=>i.supplier&&deskFirstTime(i)&&!deskPendingPair(i.id))}
 function deskRows(){return [...deskSentPairs()]}
 /* saved requests that were never sent: shown on the first-time request page, not in request tracking */
 function deskUnsentRows(){

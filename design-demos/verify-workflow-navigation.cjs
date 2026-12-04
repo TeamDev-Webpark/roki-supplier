@@ -1,5 +1,5 @@
 'use strict';
-const {run,reset,login,switchTo,store,approveStep,approveRequestAndSend,assert}=require('./_env.cjs');
+const {run,reset,login,switchTo,store,approveStep,approveRequestAndSend,submitQuote,assert}=require('./_env.cjs');
 run('verify-workflow-navigation',async({base,context,shot})=>{
  const r=await context.newPage(),s=await context.newPage();
  await reset(r,base,'roki');await login(r,base,'roki','r-issue','request-new');
@@ -26,7 +26,7 @@ run('verify-workflow-navigation',async({base,context,shot})=>{
  console.log('  Duplicate and sender role guards checked');
  await login(s,base,'supplier','s2-issue','requests');
  await s.locator(`[data-request="${n.id}"]`).click();
- await s.locator('#remark').fill('Navigation acceptance: same price confirmed after review.');
+ await s.evaluate(t=>{document.getElementById('reason-type').value='nochange';document.getElementById('remark').value=t},'Navigation acceptance: same price confirmed after review.');
  await s.locator('[data-action="save-draft"]').click();
  const qid=(await s.evaluate(()=>location.hash)).split('/')[1];
  await s.goto(base+'supplier.html#approvals');
@@ -61,7 +61,7 @@ run('verify-workflow-navigation',async({base,context,shot})=>{
  await r.locator('[data-select="i2"]').check();await r.locator('[data-action="notify"]').click();await approveRequestAndSend(r,base);
  const retryRequest=(await store(r)).notifications.at(-1);
  await switchTo(s,base,'supplier','s2-issue','requests');await s.locator(`[data-request="${retryRequest.id}"]`).click();
- await s.locator('#remark').fill('Replacement cycle acceptance check.');await s.locator('button[type="submit"]').click();
+ await submitQuote(s,'Replacement cycle acceptance check.');
  const rejectedId=(await s.evaluate(()=>location.hash)).split('/')[1];
  await switchTo(s,base,'supplier','s2-approve','quote/'+rejectedId);await approveStep(s);
  await r.goto(base+'roki.html#quote/'+rejectedId);await r.locator('[data-transition="reject"]').click();await r.locator('#action-reason').fill('Please prepare a new commercial offer.');await r.locator('[data-action="confirm-transition"]').click();

@@ -1,7 +1,7 @@
 'use strict';
 /* Calculation formulas: ROKI edits formulas, each save is a new version with a reason,
    issued quotations keep their version, locks reach the supplier editor, invalid formulas cannot be saved. */
-const {run,store,reset,login,assert}=require('./_env.cjs');
+const {run,store,reset,login,submitQuote,assert}=require('./_env.cjs');
 run('verify-formulas',async({base,context})=>{
   const roki=await context.newPage();
   await reset(roki,base,'roki');
@@ -83,8 +83,8 @@ run('verify-formulas',async({base,context})=>{
   await supplier.locator('[data-tab="process"]').click();
   assert.equal(await supplier.locator('[data-field="yield"]').count(),1,'New column appears in the editor');
   assert.match(await supplier.locator('.cost-formula').innerText(),/yield/);
-  await supplier.locator('#remark').fill('Reissued under the new formulas.');
-  await supplier.locator('button[type="submit"]').click();await supplier.locator('.status-strip').waitFor();
+  
+  await submitQuote(supplier,'Reissued under the new formulas.');await supplier.locator('.status-strip').waitFor();
   const issued=(await store(roki)).quotes.find(q=>q.id==='Q-2026-0105');
   assert.equal(issued.costs.fv,3,'Reissued quotation is bound to the current version');
   assert.equal(issued.costs.profit,12);

@@ -59,7 +59,7 @@ function regClear(s,key){
 function regControls(s,all,chips){
   const sel=(key,label,options)=>`<label><span>${label}</span><select name="${key}">${options.map(([v,t])=>`<option value="${esc(v)}" ${(s[key]??'')===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
   const input=(key,label,type)=>`<label><span>${label}</span><input name="${key}" type="${type}" value="${esc(s[key]??'')}" ${type==='number'?'min="0" step="any" inputmode="decimal"':''}></label>`;
-  const suppliersIn=suppliers.filter(x=>all.some(i=>i.supplier===x.id)),formats=[...new Set(all.map(i=>i.format))],sets=FORMULAS.sets.filter(x=>all.some(i=>i.formulaSet===x.id)),cadences=[...new Set(all.map(i=>i.cadence||3))].sort((a,b)=>a-b);
+  const suppliersIn=suppliers.filter(x=>all.some(i=>i.supplier===x.id)),formats=[...new Set(all.map(i=>i.format))],sets=FORMULAS.sets.filter(x=>all.some(i=>i.formulaSet===x.id)),cadences=[1,3];
   const counts=Object.fromEntries(REG_STATES.map(([k])=>[k,all.filter(i=>regStateOf(i)===k).length]));
   const count=chips.filter(([key])=>REG_ADVANCED_KEYS.includes(key)).length;
   const preset=regPreset(s);

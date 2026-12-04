@@ -1,5 +1,5 @@
 'use strict';
-const {run,reset,login,switchTo,store,approveStep,approveRequestAndSend,assert}=require('./_env.cjs');
+const {run,reset,login,switchTo,store,approveStep,approveRequestAndSend,submitQuote,assert}=require('./_env.cjs');
 run('verify-record-details',async({base,context,shot})=>{
  const r=await context.newPage(),s=await context.newPage();
  await reset(r,base,'roki');await login(r,base,'roki','r-issue','request-tracking');
@@ -22,7 +22,7 @@ run('verify-record-details',async({base,context,shot})=>{
  const n=(await store(r)).notifications.at(-1);
  await login(s,base,'supplier','s2-issue','requests');
  await s.locator(`[data-request-row="${n.id}"] td`).nth(2).click();assert.match(await s.evaluate(()=>location.hash),/^#request-detail\//);
- await s.locator('[data-request]').click();await s.locator('#remark').fill('Timeline and detail navigation acceptance.');await s.locator('button[type="submit"]').click();
+ await s.locator('[data-request]').click();await submitQuote(s,'Timeline and detail navigation acceptance.');
  const qid=(await s.evaluate(()=>location.hash)).split('/')[1];
  await switchTo(s,base,'supplier','s2-approve','quote/'+qid);await approveStep(s);
  assert.equal(await s.locator('[href^="#request-register/"]').count(),0,'Supplier cannot open internal ROKI approvals');

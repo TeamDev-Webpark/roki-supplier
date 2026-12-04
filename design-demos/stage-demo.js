@@ -73,9 +73,21 @@ function stageRfqs(){
   for(const [stage,action] of STAGES.slice(2))q.trail.push({stage,action,user:users.find(u=>u.portal==='roki'&&u.role===stage.split('-')[1]).name,at:timestamp()});
   q.status='Approved';q.effective=addMonths(TODAY,1);won.price=q.total;won.last=TODAY;db.history.push({item:won.id,effective:q.effective,price:q.total,quote:q.id,reason:q.remark});
 }
+/* parts added to Parts & assemblies with no supplier yet: the open round's part, and two waiting for an RFQ */
+function stageSourcing(){
+  const add=(code,name,partType,rtp,qty)=>{
+    if(db.items.some(i=>i.code===code&&(!i.supplier||i.lifecycle!=='rfq')))return;
+    const t=PART_TYPES.find(x=>x.id===partType);
+    db.items.push({id:nextItemId(),code,name,supplier:null,lifecycle:'sourcing',format:t.format,formulaSet:t.set,partType,family:code,rtp,drawing:'A00',qty,cadence:3,next:null,price:null,last:null,children:[]});
+  };
+  if(rfqEvents().some(e=>e.code==='NP-CLIP-2601'&&e.status==='open'))add('NP-CLIP-2601','CLIP, AIR DUCT (new model)','sp-injection','MSP0201-001-A00',48000);
+  add('NP-COVER-2604','COVER, RESONATOR (new model)','sp-injection','MSP0204-004-A00',24000);
+  add('NP-GROMMET-2605','GROMMET, SNORKEL (new model)','sp-rubber','MSP0205-005-A00',36000);
+}
 function prepareStageData(){
-  if(db.stageDemo>=1)return false;
-  stageExamples();stageRfqs();
-  db.stageDemo=1;persist();return true;
+  if(db.stageDemo>=2)return false;
+  if(!db.stageDemo){stageExamples();stageRfqs()}
+  stageSourcing();
+  db.stageDemo=2;persist();return true;
 }
 prepareStageData();

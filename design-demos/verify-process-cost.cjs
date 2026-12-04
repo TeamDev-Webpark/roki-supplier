@@ -1,5 +1,5 @@
 'use strict';
-const {run,login,store,assert}=require('./_env.cjs');
+const {run,login,store,issueQuote,assert}=require('./_env.cjs');
 /* Process cost: rows can be added, cavity / time / charge are optional, and a price can be typed directly. */
 run('process lines: add rows, optional figures, direct price',async({base,context})=>{
  const p=await context.newPage();await p.setViewportSize({width:1500,height:1100});await login(p,base,'supplier','s1-issue','approvals');
@@ -20,7 +20,7 @@ run('process lines: add rows, optional figures, direct price',async({base,contex
  assert.equal(await last.locator('[data-expense]').innerText(),'3.25');
  assert.equal(await p.evaluate(()=>validateCosts(window.formCosts)),'','No error for empty cavity / time / charge');
  assert.equal(await p.locator('[data-process-hint]').count(),1);
- await p.locator('#quote-form button[type="submit"]').click();
+ await issueQuote(p);
  const q=(await store(p)).quotes.find(q=>q.item===t.id&&q.requestedBy===t.n);assert.equal(q?.status,'Supplier approval','Issued with a direct-price line');
  assert.equal(q.costs.process.at(-1).fixed,3.25);
 });

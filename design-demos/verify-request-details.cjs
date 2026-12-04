@@ -3,7 +3,7 @@
    formula set from the part master, volume period, Beginning–Ending, response deadline before the effective date,
    RTP code, components supplied by ROKI, commercial terms, required material, and a Supplier who cannot change
    what ROKI fixed (header values and company percentages). */
-const {run,login,store,switchTo,assert}=require('./_env.cjs');
+const {run,login,store,switchTo,submitQuote,assert}=require('./_env.cjs');
 run('verify-request-details',async({base,context})=>{
   const p=await context.newPage();await login(p,base,'roki','r-issue','parts');
   const T=await p.evaluate(()=>TODAY);
@@ -77,9 +77,9 @@ run('verify-request-details',async({base,context})=>{
   /* fill the costs, then try to tamper with fixed values before issuing */
   await p.locator('[data-tab="material"]').click();await p.locator('[data-cost="0"][data-field="name"]').fill('SGCC');await p.locator('[data-cost="0"][data-field="weight"]').fill('0.068');await p.locator('[data-cost="0"][data-field="rate"]').fill('46');
   await p.locator('[data-tab="process"]').click();await p.locator('[data-cost="0"][data-field="name"]').fill('Press');await p.locator('[data-cost="0"][data-field="time"]').fill('10');await p.locator('[data-cost="0"][data-field="rate"]').fill('0.1');
-  await p.locator('#remark').fill('First quotation for the request detail check.');
+  
   await p.evaluate(()=>{document.getElementById('quantity').value='1';document.getElementById('effective').value='2030-01-01';window.formCosts.spare=50;window.formCosts.components.find(r=>r.supplied).rate=1});
-  await p.locator('#quote-form button[type="submit"]').click();await p.waitForFunction(()=>/#quote\//.test(location.hash),null,{timeout:10000}).catch(()=>{});
+  await submitQuote(p,'First quotation for the request detail check.');await p.waitForFunction(()=>/#quote\//.test(location.hash),null,{timeout:10000}).catch(()=>{});
   d=await store(p);const q=d.quotes.filter(q=>q.item===id).at(-1);
   assert(q,'Quotation issued');
   assert.equal(q.quantity,5000);assert.equal(q.effective,spec.effective);assert.equal(q.ending,spec.ending);assert.equal(q.qtyPeriod,'2years');

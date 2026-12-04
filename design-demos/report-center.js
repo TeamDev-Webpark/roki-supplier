@@ -42,7 +42,7 @@ function reportQuotationRows(){
   const i=itemOf(q),amount=isIncompleteQuote(q)?null:q.total;
   return {...reportPart({...i,...q.itemSnapshot,format:q.format},q.supplier),ref:q.id,link:'quote/'+q.id,day:q.quoteDate,revision:q.revision,
    effective:q.effective,ending:q.ending,previous:q.previous,amount,change:reportChange(amount,q.previous),
-   status:reportQuoteLabel(q),owner:deskQuoteOwner(q),formula:formulaLabel(q.costs.fv||1),reason:q.remark};
+   status:reportQuoteLabel(q),owner:deskQuoteOwner(q),formula:formulaLabel(q.costs.fv||1),reason:quoteReasonText(q)};
  });
 }
 
@@ -55,7 +55,7 @@ function reportPriceRows(){
   const q=quotes.get(h.quote),amount=h.price;
   const status=q?(active.get(h.item)===q.id?rt('Effective','มีผลปัจจุบัน'):priceValidity(q)==='scheduled'?rt('Future price','รอวันมีผล'):rt('Historical','ย้อนหลัง')):rt('Imported record','ข้อมูลนำเข้า');
   return [{...reportPart({...i,...q?.itemSnapshot},i.supplier),ref:h.quote||rt('Imported','นำเข้า'),link:'price-record/'+index,day:h.effective,ending:q?.ending,
-   previous:q?.previous,amount,change:reportChange(amount,q?.previous),status,reason:h.reason||q?.remark}];
+   previous:q?.previous,amount,change:reportChange(amount,q?.previous),status,reason:q?quoteReasonText(q)||h.reason:h.reason}];
  });
 }
 

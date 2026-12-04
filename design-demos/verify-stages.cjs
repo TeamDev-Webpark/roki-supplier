@@ -1,12 +1,25 @@
 'use strict';
-const {run,login,switchTo,store,assert}=require('./_env.cjs');
+const {run,login,switchTo,store,issueQuote,assert}=require('./_env.cjs');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{execFileSync}=require('node:child_process');
 /* Meeting 3: RFQ (compare, select, reply) → New Part (official approval, keeps RFQ reference) → Mass Production → SAP M07. */
 run('RFQ to New Part to Mass Production, part types and SAP M07 export',async({base,context})=>{
- const p=await context.newPage();await p.setViewportSize({width:1500,height:1100});await login(p,base,'roki','r-issue','rfq-new');
- await p.locator('[data-rfq-form]').waitFor();
- for(const [id,v] of [['rfqx-code','NP-TEST-9001'],['rfqx-name','TEST BRACKET'],['rfqx-rtp','MSP9001-001-A00'],['rfqx-drawing','A00'],['rfqx-qty','12000']])await p.locator('#'+id).fill(v);
- await p.locator('#rfqx-type').selectOption('sp-injection');
+ const p=await context.newPage();await p.setViewportSize({width:1500,height:1100});await login(p,base,'roki','r-issue','parts');
+ /* a new part goes into Parts & assemblies first, with no supplier yet */
+ await p.locator('[data-action="add-part"]').click();
+ await p.locator('#pf-code').fill('NP-TEST-9001');await p.locator('#pf-name').fill('TEST BRACKET');await p.locator('#pf-type').selectOption('sp-injection');
+ await p.locator('#pf-formula-set').selectOption({index:1});await p.locator('#pf-rtp').fill('MSP9001-001-A00');await p.locator('#pf-drawing').fill('A00');await p.locator('#pf-qty').fill('12000');
+ await p.locator('[data-action="save-part"]').click();await p.locator('.dialog').waitFor({state:'detached'});
+ let master=(await store(p)).items.find(i=>i.code==='NP-TEST-9001');assert.equal(master.supplier,null);assert.equal(master.lifecycle,'sourcing');
+ assert.equal(await p.evaluate(id=>deskNewParts().some(i=>i.id===id),master.id),false,'No first price request without a supplier');
+ await p.goto(base+'roki.html#rfq-new');await p.locator('[data-rfq-form]').waitFor();
+ assert.equal(await p.locator('#rfqx-code, #rfqx-name, #rfqx-type').count(),0,'Part details are not typed again');
+ await p.locator('[data-rfq-create]').click();assert.match(await p.locator('#toast').innerText(),/Choose a part/);
+ await p.locator('#rfqx-part').selectOption(master.id);
+ assert.match(await p.locator('[data-rfq-part-facts]').innerText(),/MSP9001-001-A00/);assert.equal(await p.locator('#rfqx-qty').inputValue(),'12000','Quantity comes from the part');
+ /* a part that already has a supplier: that supplier is not invited again */
+ const held=await p.evaluate(()=>{const i=db.items.find(i=>itemStage(i)==='mass'&&i.supplier);return {id:i.id,supplier:i.supplier,code:i.code}});
+ await p.locator('#rfqx-part').selectOption(held.id);assert.equal(await p.locator(`[data-rfq-invite="${held.supplier}"]`).count(),0);
+ await p.locator('#rfqx-part').selectOption(master.id);
  await p.locator('[data-rfq-invite="s4"]').check();await p.locator('[data-rfq-create]').click();
  assert.equal((await store(p)).rfqs.some(e=>e.code==='NP-TEST-9001'),false,'At least two suppliers');
  await p.locator('[data-rfq-invite="s1"]').check();await p.locator('[data-rfq-create]').click();await p.locator('[data-rfq-supplier="s1"]').waitFor();
@@ -15,7 +28,7 @@ run('RFQ to New Part to Mass Production, part types and SAP M07 export',async({b
  /* both suppliers quote and their own approver sends the offer */
  for(const s of ['s4','s1']){
   await switchTo(p,base,'supplier',s+'-issue','rfq');await p.locator('[data-rfq-start]').first().click();await p.locator('#quote-form').waitFor();
-  await p.locator('[data-demo-fill="quote"]').click();await p.locator('#quote-form button[type="submit"]').click();
+  await p.locator('[data-demo-fill="quote"]').click();await issueQuote(p);
   const q=(await store(p)).quotes.at(-1);assert.equal(q.status,'Supplier approval');
   await switchTo(p,base,'supplier',s+'-approve','quote/'+q.id);await p.locator('[data-transition="advance"]').click();await p.locator('#confirm-action').check();await p.locator('[data-action="confirm-transition"]').click();await p.locator('.dialog').waitFor({state:'detached'});
   assert.equal((await store(p)).quotes.find(x=>x.id===q.id).status,'RFQ Offer','RFQ offers stop after the Supplier approval');
@@ -27,6 +40,7 @@ run('RFQ to New Part to Mass Production, part types and SAP M07 export',async({b
  await p.locator('input[name="rfq-winner"][value="s4"]').check();await p.locator('#rfq-win-note').fill('Selected: best total cost.');await p.locator('#rfq-lose-note').fill('Thank you, not selected this round.');await p.locator('#rfq-award-confirm').check();await p.locator('[data-rfq-award-go]').click();
  let db=await store(p);const awarded=db.rfqs.find(x=>x.id===e.id),item=db.items.find(i=>i.id===awarded.newPartItem),won=db.quotes.filter(q=>q.item===item.id).at(-1);
  assert.equal(awarded.winner,'s4');assert.equal(item.lifecycle,'newpart');assert.equal(item.rfq,e.id,'New Part keeps its RFQ reference');assert.equal(won.status,'ROKI Issue','Official approval starts');
+ assert.equal(db.items.some(i=>i.code==='NP-TEST-9001'&&i.lifecycle==='sourcing'),false,'The winner row replaces the part with no supplier');
  assert(db.emails.some(m=>m.body.includes('Selected: best total cost.')&&m.to.includes('s4-issue'))&&db.emails.some(m=>m.body.includes('not selected this round')&&m.to.includes('s1-issue')),'Both suppliers get a reply');
  await switchTo(p,base,'supplier','s1-issue','rfq');assert.match(await p.locator('[data-rfq-list]').innerText(),/not selected this round/);
  /* official approval, then mass production */

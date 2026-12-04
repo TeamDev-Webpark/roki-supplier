@@ -97,4 +97,10 @@ function supplierDashboard(){
    dashPanel(wfText('Price movement','ราคาที่เปลี่ยนล่าสุด'),wfText('Your latest approved quotations','ใบเสนอราคาของคุณที่อนุมัติล่าสุด'),dashPriceMoves(quotes))+
   `</div>`;
 }
-function workflowOverview(){return portal==='roki'?rokiDashboard():supplierDashboard()}
+const dashboardSelections=new Map();
+function workflowOverview(){
+ const selected=dashboardSelections.get(portal+':'+user.id)||'operations';
+ const tabs=`<div class="dashboard-switch" role="group" aria-label="${wfText('Dashboard view','มุมมองแดชบอร์ด')}"><button type="button" data-dashboard-view="operations" aria-pressed="${selected==='operations'}">${icon('grid')}${wfText('Work & requests','งานและคำขอ')}</button><button type="button" data-dashboard-view="finance" aria-pressed="${selected==='finance'}">${icon('chart')}${wfText('Plan value & costs','มูลค่าและต้นทุน')}</button></div>`;
+ return tabs+(selected==='finance'?FinanceDash.view():portal==='roki'?rokiDashboard():supplierDashboard());
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-dashboard-view]');if(!b||!['operations','finance'].includes(b.dataset.dashboardView))return;dashboardSelections.set(portal+':'+user.id,b.dataset.dashboardView);render()});

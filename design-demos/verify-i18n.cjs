@@ -1,7 +1,7 @@
 'use strict';
 /* Thai / English switch: persists, translates every screen, keeps data values in English,
    leaves filters and forms working in Thai, and is reachable on mobile and on the login page. */
-const {run,store,reset,login,approveRequestAndSend,switchTo,assert}=require('./_env.cjs');
+const {run,store,reset,login,approveRequestAndSend,switchTo,submitQuote,assert}=require('./_env.cjs');
 /* UI text that is intentionally the same in both languages */
 const IMPORT_CSV=['part_code,part_name,format,supplier_code,rtp_code,drawing,annual_qty,components,review_months,next_review','17999-TST-0001,SAMPLE COVER,Single Part,40110020,S001571-099-01,M206-F-26,25000,,3,2027-01-15','17999-TST-0002,SAMPLE CASE ASSY,assy,40110020,S001571-099-02,04,2400,17999-TST-0001:1,1,',',NO CODE,Single Part,40110020,,,,,,','17999-TST-0003,BAD SUPPLIER,Single Part,99999999,,,,,,','17999-TST-0004,BAD FORMAT,Plastic,40110020,,,,,,','17999-TST-0005,BAD DATE,Single Part,40110046,,,,,,31/02/2027','17999-TST-0006,BAD COMPONENT,Assembly,40110046,,,,17999-TST-0006:1,,','17999-TST-0007,BAD MONTHS,Single Part,40110046,,,,,6,'].join('\r\n');
 const SAME=new Set(['Cavity','Supply','Rack','Rev. No.:','Language / ภาษา','Progressive','Blank','Line 01']);
@@ -51,9 +51,9 @@ run('verify-i18n',async({base,context})=>{
   /* editor: values saved in English even though labels are Thai */
   await login(page,base,'supplier','s1-issue','requests');
   await page.locator('[data-request]').first().click();
-  await page.locator('#remark').fill('ทดสอบการสลับภาษากลางฟอร์ม');
+  await page.locator('#supplierRef').fill('ทดสอบการสลับภาษากลางฟอร์ม');
   await page.locator('[data-lang="en"]').click();
-  assert.equal(await page.locator('#remark').inputValue(),'ทดสอบการสลับภาษากลางฟอร์ม','Typed text survives a language switch');
+  assert.equal(await page.locator('#supplierRef').inputValue(),'ทดสอบการสลับภาษากลางฟอร์ม','Typed text survives a language switch');
   await page.locator('[data-lang="th"]').click();
   const origin=page.locator('select[data-field="origin"]').first();
   if(await origin.count()){const values=await origin.locator('option').evaluateAll(o=>o.map(x=>x.value));assert(values.every(v=>/^[A-Za-z]+$/.test(v)),'Origin option values stay English: '+values)}
@@ -116,7 +116,7 @@ run('verify-i18n',async({base,context})=>{
   await act('supplier','s2-approve','Q-2026-0102','advance');               /* waiting for ROKI Issue */
   await crawl.evaluate(()=>sessionStorage.setItem('roki-session-supplier','s1-issue'));
   await crawl.goto(`${base}supplier.html#quote/Q-2026-0105`);await crawl.reload();await crawl.locator('[data-edit]').first().click();
-  await crawl.locator('#remark').fill('Corrected volume.');await crawl.locator('button[type="submit"]').click();await crawl.locator('.status-strip').waitFor();await grab();  /* waiting for your approval */
+  await submitQuote(crawl,'Corrected volume.');await crawl.locator('.status-strip').waitFor();await grab();  /* waiting for your approval */
   await crawl.evaluate(()=>sessionStorage.setItem('roki-session-supplier','s1-approve'));await crawl.reload();await crawl.locator('[data-transition="revert"]').click();await crawl.locator('#action-reason').fill('Check the tooling cost.');await crawl.locator('[data-action="confirm-transition"]').click();await grab();
   await crawl.goto(`${base}supplier.html#outbox`);await grab();await crawl.goto(`${base}supplier.html#history`);await grab();
   /* part master: dialogs, validation toasts, import preview, schedule creation */
@@ -157,10 +157,10 @@ run('verify-i18n',async({base,context})=>{
   await crawl.evaluate(()=>sessionStorage.setItem('roki-session-supplier','s1-issue'));await crawl.goto(`${base}supplier.html#parts`);await crawl.reload();await grab();
   await crawl.goto(`${base}supplier.html#requests`);await grab();
   await crawl.locator('[data-request]').last().click();await grab();
-  await crawl.locator('#remark').fill('First quotation.');
+  
   await crawl.locator('[data-cost="0"][data-field="name"]').fill('MESH');await crawl.locator('[data-cost="0"][data-field="rate"]').fill('320');await crawl.locator('[data-cost="0"][data-field="weight"]').fill('0.0066');
   await crawl.locator('[data-tab="process"]').click();await crawl.locator('[data-cost="0"][data-field="name"]').fill('Blank');await crawl.locator('[data-cost="0"][data-field="rate"]').fill('0.15');await crawl.locator('[data-cost="0"][data-field="time"]').fill('8');
-  await crawl.locator('button[type="submit"]').click();await crawl.locator('.status-strip').waitFor();await grab();await crawl.goto(`${base}supplier.html#quotes`);await grab();
+  await submitQuote(crawl,'First quotation.');await crawl.locator('.status-strip').waitFor();await grab();await crawl.goto(`${base}supplier.html#quotes`);await grab();
   await crawl.goto(`${base}supplier.html#requests`);await grab();await crawl.goto(`${base}supplier.html#new`);await crawl.reload();await grab();
   await crawl.goto(`${base}roki.html#outbox`);await grab();
   assert.deepEqual([...leftovers].sort(),[],'Untranslated UI text in Thai mode');

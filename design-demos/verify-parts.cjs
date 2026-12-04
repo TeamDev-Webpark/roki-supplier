@@ -1,7 +1,7 @@
 'use strict';
 /* Part master and schedule: create / edit / delete a part, import from CSV (preview, errors, updates),
    create schedules from parts, supplier read-only view, and that nothing here ever sends a notification. */
-const {run,store,reset,login,approveRequestAndSend,assert}=require('./_env.cjs');
+const {run,store,reset,login,approveRequestAndSend,submitQuote,assert}=require('./_env.cjs');
 const CSV=[
  'part_code,part_name,format,supplier_code,rtp_code,drawing,annual_qty,components,review_months,next_review',
  '17999-TST-0001,SAMPLE COVER,Single Part,40110020,S001571-099-01,M206-F-26,"25,000",,3,2027-01-15',
@@ -30,8 +30,6 @@ run('verify-parts',async({base,context})=>{
   await roki.locator('[data-action="save-part"]').click();
   assert.match(await roki.locator('#toast').innerText(),/part code and a part name/);
   await roki.locator('#pf-code').fill('17999-NEW-0001');await roki.locator('#pf-name').fill('NEW BRACKET');
-  await roki.locator('[data-action="save-part"]').click();
-  assert.match(await roki.locator('#toast').innerText(),/Select a supplier/);
   await roki.locator('#pf-supplier').selectOption('s2');
   await roki.locator('#pf-children').fill('17999-NEW-0001, 1');await roki.locator('[data-action="save-part"]').click();
   assert.match(await roki.locator('#toast').innerText(),/itself/);
@@ -134,12 +132,12 @@ run('verify-parts',async({base,context})=>{
   assert.equal(await supplier.locator('#item').isDisabled(),true,'The requested part is fixed');
   assert.equal(await supplier.locator('#item option').count(),1);
   assert.match(await supplier.locator('.form-grid input[readonly]').last().inputValue(),/—/,'No previous price');
-  await supplier.locator('#effective').fill('2026-11-18');await supplier.locator('#remark').fill('First quotation for the second source.');
+  await supplier.locator('#effective').fill('2026-11-18');
   await supplier.locator('[data-tab="material"]').click();
   await supplier.locator('[data-cost="0"][data-field="name"]').fill('16 MESH WIRE');await supplier.locator('[data-cost="0"][data-field="rate"]').fill('320');await supplier.locator('[data-cost="0"][data-field="weight"]').fill('0.0066');
   await supplier.locator('[data-tab="process"]').click();
   await supplier.locator('[data-cost="0"][data-field="name"]').fill('Blank');await supplier.locator('[data-cost="0"][data-field="rate"]').fill('0.15');await supplier.locator('[data-cost="0"][data-field="time"]').fill('8');
-  await supplier.locator('button[type="submit"]').click();await supplier.locator('.status-strip').waitFor();
+  await submitQuote(supplier,'First quotation for the second source.');await supplier.locator('.status-strip').waitFor();
   assert.match(await supplier.locator('.q-change').innerText(),/First quotation for this part/);
   const qid=(await supplier.evaluate(()=>location.hash)).split('/')[1];
   await supplier.goto(base+'supplier.html#requests');await supplier.reload();

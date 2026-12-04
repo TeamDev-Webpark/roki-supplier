@@ -1,5 +1,5 @@
 'use strict';
-const {run,reset,login,switchTo,store,approveStep,assert}=require('./_env.cjs');
+const {run,reset,login,switchTo,store,approveStep,submitQuote,assert}=require('./_env.cjs');
 const fs=require('node:fs');
 run('price validity, immutable originals, equivalent parts and document tracking',async({base,context,shot})=>{
  const p=await context.newPage();await reset(p,base,'roki');await login(p,base,'roki','r-issue','process');
@@ -27,8 +27,8 @@ run('price validity, immutable originals, equivalent parts and document tracking
  const original=await p.evaluate(()=>{const q=db.quotes.find(q=>q.id==='Q-2026-0105');return db.quotes.find(b=>b.id===q.baseline.quote)});
  await p.locator('[data-edit]').first().click();
  await p.locator('#quantity').fill('987654');await p.locator('#drawing').fill('NEW-DRAWING');
- await p.locator('#remark').fill('Changed volume and drawing; retain the original header.');
- await p.locator('button[type="submit"]').click();
+ 
+ await submitQuote(p,'Changed volume and drawing; retain the original header.');
  await p.goto(base+'supplier.html#print/Q-2026-0105');
  const columns=await p.locator('.qt-col').allTextContents();
  assert(columns[0].includes(original.drawing));assert(columns[0].includes(Number(original.quantity).toLocaleString('en-US')));

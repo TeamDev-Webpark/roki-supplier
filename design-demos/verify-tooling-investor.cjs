@@ -1,5 +1,5 @@
 'use strict';
-const {run,login,switchTo,store,assert}=require('./_env.cjs');
+const {run,login,switchTo,store,submitQuote,issueQuote,assert}=require('./_env.cjs');
 /* Meeting 3, tooling: who paid for the die decides interest vs PM Mold; PM can start after a shot count. */
 run('die investor rule',async({base,context})=>{
  const p=await context.newPage();await p.setViewportSize({width:1500,height:1100});await login(p,base,'supplier','s2-issue','approvals');
@@ -19,8 +19,8 @@ run('die investor rule',async({base,context})=>{
  assert.equal(await row.locator('input.cost-input[data-field="pm"]').isDisabled(),true,'Interest is off for a WEBPARK-paid die');
  assert.equal(await row.locator('input.cost-input[data-field="pmRate"]').isDisabled(),false,'PM Mold stays available');
  assert.equal(await row.locator('[data-field="pmAfter"]').isDisabled(),false);
- await p.locator('#quote-form button[type="submit"]').click();assert.equal((await store(p)).quotes.some(q=>q.item===t.id&&q.requestedBy===t.n),false,'Shot count required for PM Mold');
- await row.locator('[data-field="pmAfter"]').fill('35000');await p.locator('#quote-form button[type="submit"]').click();
+ await issueQuote(p);assert.equal((await store(p)).quotes.some(q=>q.item===t.id&&q.requestedBy===t.n),false,'Shot count required for PM Mold');
+ await row.locator('[data-field="pmAfter"]').fill('35000');await issueQuote(p);
  const q=(await store(p)).quotes.find(q=>q.item===t.id&&q.requestedBy===t.n);assert.equal(q?.status,'Supplier approval');assert.equal(q.costs.equipment[0].investor,'WEBPARK');assert.equal(q.costs.equipment[0].pmAfter,35000);
 
  /* percentage-based sets (injection, standard, paper): same facts per die, interest base excludes paid-off / WEBPARK dies */
@@ -38,8 +38,8 @@ run('die investor rule',async({base,context})=>{
  assert.equal(await p.evaluate(()=>window.formCosts.pm),5);
  await row2.locator('[data-field="repaid"]').selectOption('Not repaid');await row2.locator('[data-field="investor"]').selectOption('WEBPARK');
  assert.equal(await row2.locator('[data-field="pmAfter"]').isDisabled(),false);
- await p.locator('#quote-form button[type="submit"]').click();assert.equal((await store(p)).quotes.some(q=>q.item===t2.id&&q.requestedBy===t2.n),false,'Shot count required when PM applies to a WEBPARK die');
- await row2.locator('[data-field="pmAfter"]').fill('40000');await p.locator('#remark').fill('Die paid by WEBPARK.');await p.locator('#quote-form button[type="submit"]').click();
+ await issueQuote(p);assert.equal((await store(p)).quotes.some(q=>q.item===t2.id&&q.requestedBy===t2.n),false,'Shot count required when PM applies to a WEBPARK die');
+ await row2.locator('[data-field="pmAfter"]').fill('40000');await submitQuote(p,'Die paid by WEBPARK.');
  assert.equal((await store(p)).quotes.find(q=>q.item===t2.id&&q.requestedBy===t2.n)?.status,'Supplier approval');
  /* per-line sets: paid off means interest stops and PM Mold starts by itself */
  await switchTo(p,base,'supplier','s2-issue','approvals');

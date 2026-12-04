@@ -1,5 +1,5 @@
 'use strict';
-const {run,reset,login,switchTo,store,approveStep,assert}=require('./_env.cjs');
+const {run,reset,login,switchTo,store,approveStep,submitQuote,assert}=require('./_env.cjs');
 run('internal approvals and Supplier waiting are separate queues',async({base,context,shot})=>{
  const p=await context.newPage(),s=await context.newPage();
  // Populated presentation: counts must match actual rows and exclude other owners.
@@ -47,7 +47,7 @@ run('internal approvals and Supplier waiting are separate queues',async({base,co
  const n=(await store(p)).notifications.at(-1);
  await p.goto(base+'roki.html#supplier-waiting');assert.equal(await p.locator(`[data-request-row="${n.id}"]`).count(),1);
  await login(s,base,'supplier','s2-issue','requests');await s.locator(`[data-request="${n.id}"]`).click();
- await s.locator('#remark').fill('Supplier confirmation for queue handoff.');await s.locator('button[type="submit"]').click();
+ await submitQuote(s,'Supplier confirmation for queue handoff.');
  const qid=(await s.evaluate(()=>location.hash)).split('/')[1];
  await p.reload();assert.equal(await p.locator(`[data-request-row="${n.id}"]`).count(),1,'Supplier internal approval remains with Supplier');
  assert.equal(await p.locator(`[href="#quote/${qid}"]`).count(),0,'Supplier draft remains private');

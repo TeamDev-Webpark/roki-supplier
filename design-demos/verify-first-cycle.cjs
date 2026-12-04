@@ -7,11 +7,14 @@ run('first-time page sets the schedule; the review interval is chosen on the sch
  const id=await p.locator('[data-plan-item]').first().getAttribute('data-plan-item');
  await p.locator(`[data-select="${id}"]`).check();await p.locator('[data-action="notify"]').click();
  await p.locator('[data-request-formula]').first().waitFor();assert.match(await p.locator('h1').innerText(),/ตั้งกำหนดการทบทวนราคา/);
- await p.locator(`[data-request-cadence="${id}"]`).selectOption('6');
+ const sel=p.locator(`[data-request-cadence="${id}"]`);
+ assert.deepEqual(await sel.locator('option').evaluateAll(o=>o.map(x=>x.value)),['1','3'],'Only 1 and 3 month review intervals are offered');
+ const chosen=(await sel.inputValue())==='1'?'3':'1';
+ await sel.selectOption(chosen);
  assert.equal(await p.locator(`[data-request-formula="${id}"]`).isDisabled(),true,'Formula comes from the part master');
  await p.locator('#rfq-purpose').fill('First quotation for a newly introduced part.');
  await p.locator('[data-action="send-notifications"]').click();
- assert.equal((await store(p)).items.find(i=>i.id===id).cadence,6,'Interval chosen on the form is saved');
+ assert.equal((await store(p)).items.find(i=>i.id===id).cadence,Number(chosen),'Interval chosen on the form is saved');
  await p.goto(base+'roki.html#parts');await p.locator('[data-action="add-part"]').first().click();
  assert.equal(await p.locator('#pf-cadence, #pf-next, #pf-sched').count(),0,'Add-part form has no schedule fields');
 });

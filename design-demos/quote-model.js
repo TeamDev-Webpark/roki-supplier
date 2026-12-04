@@ -404,6 +404,24 @@ function openProfit(cfg){
   if(!cfg.profit.lock&&bases.length===cfg.profit.bases.length)return false;
   cfg.profit.lock=false;cfg.profit.bases=bases;return true;
 }
+/* PM Mold by shot count: every die row carries the shots produced so far, set by WEBPARK from the production counter
+   (pm-mold.js). A WEBPARK-paid die is charged PM only once those shots reach its "PM starts after" count; below it the line
+   costs nothing. Sets that charge PM as a percentage of a whole category stop that percentage too while every die is
+   WEBPARK-paid and still below its count (see pmNotDue in totals). */
+function pmShotGate(cfg){
+  const s=cfg.sections.find(s=>['equipment','investment'].includes(s.key));
+  if(!s||!s.fields.some(f=>f[0]==='pmAfter')||s.fields.some(f=>f[0]==='shots'))return false;
+  s.fields.splice(s.fields.findIndex(f=>f[0]==='pmAfter')+1,0,['shots','Shots to date','number',null,{def:0,by:'roki'}]);
+  s.expr='if(investor>0,if(shots>=pmAfter,1,0),1)*('+s.expr+')';
+  if(s.printCols){const i=s.printCols.findIndex(c=>c[0]==='pmAfter');s.printCols.splice(i<0?s.printCols.length-1:i+1,0,['shots','Shots to date'])}
+  return true;
+}
+const ensurePmShotGate=store=>upgradeBuiltInSets(store,'pmShotGate',pmShotGate,'PM Mold on a WEBPARK-paid die starts once the shots produced reach the stated count.');
+/* true while PM on this tooling category is not yet due: every die is WEBPARK-paid with a shot count it has not reached */
+function pmNotDue(s,rows){
+  if(!s.fields.some(f=>f[0]==='shots')||!rows||!rows.length)return false;
+  return rows.every(r=>r.investor==='WEBPARK'&&num(r.pmAfter)>0&&num(r.shots)<num(r.pmAfter));
+}
 const ensurePmInterest=store=>upgradeBuiltInSets(store,'pmInterest',splitPmInterest,'PM and interest are separate rates the Supplier selects and enters.');
 const ensureOpenProfit=store=>upgradeBuiltInSets(store,'openProfit',openProfit,'The Supplier sets the profit percentage and the categories it applies to.');
 /* On process lines no figure is compulsory: a Supplier may leave cavity, time or charge empty. */
@@ -531,7 +549,7 @@ function totals(c,cfgOverride){
         const key=target.slice(5),f=s.fields.find(x=>x[0]===key);
         of=(c[s.key]||[]).reduce((t,r)=>t+(f&&(f[3]||[]).indexOf(r[key])===1?amt(s,r):0),0);
       }else of=base[target]??0;
-      adjustments[a.key]=of*num(c[a.key])/100;
+      adjustments[a.key]=a.key==='pm'&&pmNotDue(s,c[s.key])?0:of*num(c[a.key])/100;
       extra+=adjustments[a.key];
     }
     const value=roundBy(base[s.key]+extra,rd.section,d);
@@ -682,7 +700,7 @@ function signatures(q){
   trail.slice(Math.max(start,0)).forEach(t=>{if(t.stage)sig[t.stage]=t;if(t.stage==='S-Issue')for(const k of Object.keys(sig))if(k!=='S-Issue')delete sig[k]});
   return sig;
 }
-const snapshotOf=q=>q?{quote:q.id,revision:q.revision,total:q.total,ending:q.ending||null,qtyPeriod:q.qtyPeriod||null,supplierRef:q.supplierRef||null,costs:structuredClone(q.costs),effective:q.effective,date:q.quoteDate||q.effective,remark:q.remark,quantity:q.quantity,drawing:q.drawing,itemSnapshot:q.itemSnapshot?structuredClone(q.itemSnapshot):null,attachments:structuredClone(q.attachments||[]),trail:structuredClone(q.trail||[])}:null;
+const snapshotOf=q=>q?{quote:q.id,revision:q.revision,total:q.total,ending:q.ending||null,qtyPeriod:q.qtyPeriod||null,supplierRef:q.supplierRef||null,costs:structuredClone(q.costs),effective:q.effective,date:q.quoteDate||q.effective,remark:q.remark,reasonType:q.reasonType||"",quantity:q.quantity,drawing:q.drawing,itemSnapshot:q.itemSnapshot?structuredClone(q.itemSnapshot):null,attachments:structuredClone(q.attachments||[]),trail:structuredClone(q.trail||[])}:null;
 
 /* ---------- Demo data, transcribed from the sample Excel / PDF quotations in docs/ ---------- */
 function seed(){

@@ -1,5 +1,5 @@
 'use strict';
-const {run,login,store,assert}=require('./_env.cjs');
+const {run,login,store,issueQuote,assert}=require('./_env.cjs');
 /* Packaging (D1) and Transport (D2) are separate, come before E, and transport keeps special cost / management % apart. */
 run('packaging and transport categories',async({base,context})=>{
  const p=await context.newPage();await p.setViewportSize({width:1500,height:1100});await login(p,base,'supplier','s1-issue','approvals');
@@ -14,7 +14,7 @@ run('packaging and transport categories',async({base,context})=>{
  for(const f of ['trip','qty'])assert.equal(await p.locator(`#cost-rows input[data-field="${f}"]`).first().getAttribute('readonly'),null,f+' entered by the Supplier');
  await p.locator('[data-add-special]').click();const special=p.locator('#cost-rows tr.special-line');
  assert.equal(await special.locator('input[data-field="extra"]').getAttribute('readonly'),null,'Special cost has its own line');await special.locator('input[data-field="extra"]').fill('300');
- await p.locator('#quote-form button[type="submit"]').click();
+ await issueQuote(p);
  const q=(await store(p)).quotes.find(q=>q.item===t.id&&q.requestedBy===t.n);assert.equal(q?.status,'Supplier approval');
  await p.goto(base+'supplier.html#print/'+q.id);await p.locator('.qt-form').waitFor();
  assert.deepEqual(await p.locator('[data-qs-section]').evaluateAll(e=>e.map(x=>x.dataset.qsSection)),['A','B','C','D1','D2','E']);

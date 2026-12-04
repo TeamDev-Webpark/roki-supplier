@@ -1,5 +1,5 @@
 'use strict';
-const {run,login,store,assert}=require('./_env.cjs');
+const {run,login,store,issueQuote,assert}=require('./_env.cjs');
 run('sample-data buttons fill the long forms',async({base,context})=>{
  const p=await context.newPage();await p.addInitScript(()=>{try{Object.defineProperty(crypto,'randomUUID',{value:undefined})}catch{}});   /* plain-http LAN address: no crypto.randomUUID */
  await login(p,base,'supplier','s1-issue','approvals');
@@ -7,7 +7,7 @@ run('sample-data buttons fill the long forms',async({base,context})=>{
  await p.evaluate(t=>newQuote(t.item,t.n),target);await p.locator('#quote-form').waitFor();
  await p.locator('[data-demo-fill="quote"]').click();
  assert.notEqual(await p.locator('#remark').inputValue(),'');
- await p.locator('#quote-form button[type="submit"]').click();
+ await issueQuote(p);
  const q=(await store(p)).quotes.find(q=>q.item===target.item&&q.requestedBy===target.n);
  assert.equal(q?.status,'Supplier approval','Filled quotation passes validation and is issued');
  await login(p,base,'roki','r-issue','request-new');

@@ -1,5 +1,5 @@
 'use strict';
-const {run,login,store,assert}=require('./_env.cjs');
+const {run,login,store,issueQuote,assert}=require('./_env.cjs');
 /* Dies / investment: PM and interest are separate, ticked, with their own %. Profit: any %, on the ticked categories. */
 run('PM / interest ticks and open profit with category ticks',async({base,context})=>{
  const p=await context.newPage();await p.setViewportSize({width:1500,height:1100});await login(p,base,'supplier','s1-issue','approvals');
@@ -23,7 +23,7 @@ run('PM / interest ticks and open profit with category ticks',async({base,contex
  const before=(await sum()).E;assert.equal(await p.locator('[data-adj="interest"]').isDisabled(),true,'Unticked rate cannot be entered');
  await p.locator('[data-charge-adj="interest"]').check();await p.locator('[data-adj="interest"]').fill('3');assert((await sum()).E>before,'Interest is added');
  assert.equal(await p.locator('[data-adj="pm"]').isDisabled(),true,'PM stays off');
- await p.locator('#quote-form button[type="submit"]').click();
+ await issueQuote(p);
  const q=(await store(p)).quotes.find(q=>q.item===t.id&&q.requestedBy===t.n);assert.equal(q?.status,'Supplier approval');
  assert.equal(q.costs.profit,7);assert.equal(q.costs.basis,'components');assert.equal(q.costs.interest,3);assert.equal(q.costs.pm,0);
  await p.goto(base+'supplier.html#print/'+q.id);await p.locator('.qt-form').waitFor();assert.match(await p.locator('.qt-sum').first().innerText(),/7%[^\n]*B/);

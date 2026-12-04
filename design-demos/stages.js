@@ -3,13 +3,26 @@
      RFQ            — new / candidate suppliers quote the same part; kept as a price-comparison base, never sent to SAP.
      New Part       — the RFQ winner enters the official approval (WEBPARK Issue → Check → Approve) and keeps the RFQ reference.
      Mass Production — parts bought for a long time, reviewed on their schedule and exported to SAP (the existing flow).
-   A part row carries lifecycle 'rfq' | 'newpart'; no lifecycle means Mass Production. db.rfqs holds the sourcing rounds. */
-const itemStage=i=>i?.lifecycle==='rfq'?'rfq':i?.lifecycle==='newpart'?'newpart':'mass';
-const STAGE_META={rfq:['RFQ','RFQ','blue'],newpart:['New Part','New Part','green'],mass:['Mass Production','Mass Production','gray']};
-const stageBadge=i=>{const m=STAGE_META[itemStage(i)];return `<span class="badge ${m[2]} stage-badge" data-stage="${itemStage(i)}">${m[0]}</span>`};
+   A part row carries lifecycle 'sourcing' | 'rfq' | 'newpart'; no lifecycle means Mass Production. db.rfqs holds the sourcing rounds.
+   'sourcing' is a part added to Parts & assemblies without a supplier yet: an RFQ is created from it, and the winner's row replaces it. */
+const itemStage=i=>i?.lifecycle==='sourcing'?'sourcing':i?.lifecycle==='rfq'?'rfq':i?.lifecycle==='newpart'?'newpart':'mass';
+const STAGE_META={sourcing:['No supplier yet','ยังไม่มี Supplier','amber'],rfq:['RFQ','RFQ','blue'],newpart:['New Part','New Part','green'],mass:['Mass Production','Mass Production','gray']};
+const stageBadge=i=>{const m=STAGE_META[itemStage(i)];return `<span class="badge ${m[2]} stage-badge" data-stage="${itemStage(i)}">${wfText(m[0],m[1])}</span>`};
 const rfqEvents=()=>db.rfqs||(db.rfqs=[]);
 const rfqEvent=id=>rfqEvents().find(e=>e.id===id);
 const rfqClosedItem=i=>!!i?.rfqClosed;
+const openRfqFor=code=>rfqEvents().find(e=>e.status==='open'&&e.code===code)||null;
+/* parts an RFQ can be created for: one entry per part code in Parts & assemblies, not already in an open round */
+function rfqPickableParts(){
+  const byCode=new Map();
+  for(const i of db.items){
+    if(['rfq','newpart'].includes(itemStage(i))||i.rfqClosed||openRfqFor(i.code))continue;
+    const seen=byCode.get(i.code);if(!seen||itemStage(i)==='sourcing'&&itemStage(seen)!=='sourcing')byCode.set(i.code,i);
+  }
+  return [...byCode.values()];
+}
+/* suppliers that already hold a live row for this code are not invited again */
+const rfqHolders=code=>new Set(db.items.filter(i=>i.code===code&&i.supplier&&!i.rfqClosed).map(i=>i.supplier));
 const nextRfqCode=()=>{const n=Math.max(0,...rfqEvents().map(e=>Number(e.id.split('-').at(-1))||0))+1;return 'SRC-'+TODAY.slice(0,4)+'-'+String(n).padStart(3,'0')};
 const rfqItems=e=>db.items.filter(i=>i.rfq===e.id);
 const rfqQuoteOf=item=>db.quotes.filter(q=>q.item===item.id).at(-1)||null;
@@ -53,6 +66,7 @@ function rfqAward(e,supplier,winnerNote,otherNote){
   q.status='ROKI Issue';q.trail.push({action:'Selected as the RFQ winner · '+e.id,user:user.name,at:timestamp(),reason:winnerNote});
   e.history.push({action:'Winner: '+supplierName(supplier),user:user.name,at:timestamp(),reason:winnerNote});
   email(usersOf('supplier',null,supplier),`[WEBPARK] ${e.id} · ${wfText('You have been selected','ผลการคัดเลือก: ได้รับเลือก')} (${e.code})`,`${winnerNote} ${wfText('Your offer now goes through WEBPARK’s official price approval.','ราคาของคุณเข้าสู่ขั้นตอนอนุมัติราคาทางการของ WEBPARK')}`,q.id);
+  db.items=db.items.filter(i=>!(i.code===e.code&&itemStage(i)==='sourcing'));   /* the winner's row now stands for the part */
   for(const item of items.filter(i=>i!==won)){
     item.rfqClosed=true;
     const other=rfqQuoteOf(item);if(other&&other.status!=='Approved'){other.status='RFQ Closed';other.trail.push({action:'RFQ closed · not selected',user:user.name,at:timestamp(),reason:otherNote})}
@@ -88,15 +102,37 @@ function rfqSupplierView(){
     const action=st.key==='invited'?`<button class="button primary" data-rfq-start="${item.id}" data-notice="${n?.id}" ${user.role==='Issue'?'':'disabled'}>${wfText('Prepare offer','กรอกราคา')}</button>`:st.q&&canEdit(st.q)&&e.status==='open'?`<button class="button primary" data-edit="${st.q.id}">${wfText('Continue','กรอกต่อ')}</button>`:st.q?`<a class="button" href="#quote/${st.q.id}">${wfText('View offer','ดูราคาที่เสนอ')}</a>`:'—';
     return `<tr><td>${e.id}</td><td><strong data-i18n-skip>${esc(e.code)}</strong><small class="desk-secondary">${esc(e.name)}</small></td><td>${date(e.due)}</td><td>${statusPill(st.label,st.color)}</td><td data-i18n-skip>${esc(mail?mail.body:e.note)}</td><td>${action}</td></tr>`}).join('')}</tbody></table></div>${mine.length?'':`<div class="empty">${wfText('No RFQ invitation.','ยังไม่มีคำเชิญ RFQ')}</div>`}</section>`;
 }
+/* the part comes from Parts & assemblies; only what belongs to this round is typed here */
+function rfqPartFacts(item){
+  if(!item)return `<p class="muted-note">${wfText('Choose a part to see its details.','เลือกชิ้นส่วนเพื่อดูรายละเอียด')}</p>`;
+  const t=partTypeOf(item);
+  return `<dl class="rfq-facts rfq-part-facts"><div><dt>${wfText('Part name','ชื่อชิ้นส่วน')}</dt><dd data-i18n-skip>${esc(item.name)}</dd></div><div><dt>${wfText('Part type','ประเภทงาน')}</dt><dd>${t?partTypeBadge(item):'—'}</dd></div><div><dt>${wfText('SAP material code','รหัสวัสดุ SAP')}</dt><dd data-i18n-skip>${esc(item.rtp||'—')}</dd></div><div><dt>${wfText('Drawing / revision','แบบ / Revision')}</dt><dd data-i18n-skip>${esc(item.drawing||'—')}</dd></div></dl>${t?'':`<div class="highlight-note">${wfText('This part has no part type. Set it in Parts & assemblies first.','ชิ้นส่วนนี้ยังไม่กำหนดประเภทงาน กรุณากำหนดที่หน้าชิ้นส่วนและชุดประกอบก่อน')}</div>`}`;
+}
+function rfqInviteList(item){
+  const held=item?rfqHolders(item.code):new Set(),list=suppliers.filter(s=>!held.has(s.id));
+  return `<legend>${wfText('Invite suppliers *','เชิญ Supplier *')}</legend>${held.size?`<small class="muted-note">${wfText('Suppliers that already supply this part are not listed.','ไม่แสดง Supplier ที่ส่งชิ้นส่วนนี้อยู่แล้ว')}</small>`:''}${list.map(s=>`<label class="sc-pick"><input type="checkbox" data-rfq-invite="${s.id}"> ${esc(s.name)} ${s.candidate?`<span class="badge amber">${wfText('New vendor','รายใหม่')}</span>`:''}</label>`).join('')}`;
+}
 function rfqNewView(){
   if(portal!=='roki'||user.role!=='Issue')return rfqDenied();
   const field=(id,label,value,attrs='')=>`<div class="field"><label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" ${attrs}></div>`;
-  return heading('RFQ',wfText('Create RFQ','สร้าง RFQ ใหม่'),wfText('Describe the new part and invite 2–5 suppliers. Each receives a blank form for the chosen part type.','ระบุชิ้นงานใหม่และเชิญ Supplier 2–5 ราย แต่ละรายได้รับฟอร์มเปล่าตามประเภทงาน'),wfLink('rfq','Back to RFQ list','กลับรายการ RFQ'))
-  +`<section class="panel body-pad" data-rfq-form><div class="form-grid">${field('rfqx-code',wfText('Part code *','รหัสชิ้นส่วน *'),'','maxlength="60"')}${field('rfqx-name',wfText('Part name *','ชื่อชิ้นส่วน *'),'','maxlength="120"')}<div class="field"><label for="rfqx-type">${wfText('Part type *','ประเภทงาน *')}</label><select id="rfqx-type">${partTypeOptions('',wfText('Choose a part type','เลือกประเภทงาน'))}</select></div>${field('rfqx-rtp',wfText('SAP material code','รหัสวัสดุ SAP (Material code)'),'','maxlength="40"')}${field('rfqx-drawing',wfText('Drawing / revision *','แบบ / Revision *'),'','maxlength="80"')}${field('rfqx-qty',wfText('Quantity per year *','ปริมาณต่อปี *'),'','type="number" min="1" step="1"')}${field('rfqx-effective',wfText('Price needed from *','ต้องการใช้ราคาตั้งแต่ *'),addMonths(TODAY,2),`type="date" min="${TODAY}"`)}${field('rfqx-due',wfText('Reply deadline *','กำหนดตอบกลับ *'),addDays(TODAY,14),`type="date" min="${TODAY}"`)}</div>
+  const parts=rfqPickableParts(),option=i=>`<option value="${i.id}">${esc(i.code)} · ${esc(i.name)}</option>`;
+  const fresh=parts.filter(i=>itemStage(i)==='sourcing'),supplied=parts.filter(i=>itemStage(i)!=='sourcing');
+  const picker=parts.length?`<select id="rfqx-part" data-rfq-part><option value="">${wfText('Choose a part from Parts & assemblies','เลือกชิ้นส่วนจากรายการชิ้นส่วนและชุดประกอบ')}</option>${fresh.length?`<optgroup label="${wfText('No supplier yet','ยังไม่มี Supplier')}">${fresh.map(option).join('')}</optgroup>`:''}${supplied.length?`<optgroup label="${wfText('Already supplied · find another supplier','มี Supplier แล้ว · หาผู้ขายรายอื่น')}">${supplied.map(option).join('')}</optgroup>`:''}</select>`:`<select id="rfqx-part" disabled><option value="">${wfText('No part available','ไม่มีชิ้นส่วนให้เลือก')}</option></select>`;
+  return heading('RFQ',wfText('Create RFQ','สร้าง RFQ ใหม่'),wfText('Choose a part from Parts & assemblies and invite 2–5 suppliers. Each receives a blank form for the part type.','เลือกชิ้นส่วนจากรายการชิ้นส่วนและชุดประกอบ แล้วเชิญ Supplier 2–5 ราย แต่ละรายได้รับฟอร์มเปล่าตามประเภทงาน'),wfLink('rfq','Back to RFQ list','กลับรายการ RFQ'))
+  +`<section class="panel body-pad" data-rfq-form><div class="field"><label for="rfqx-part">${wfText('Part *','ชิ้นส่วน *')}</label>${picker}<small>${wfText('Add a new part in Parts & assemblies first; leave its supplier empty until the RFQ picks one.','ชิ้นส่วนใหม่ให้เพิ่มที่หน้าชิ้นส่วนและชุดประกอบก่อน โดยเว้นช่อง Supplier ไว้จนกว่า RFQ จะได้ผู้ชนะ')} <a class="link-button" href="#parts">${wfText('Open Parts & assemblies','ไปหน้าชิ้นส่วนและชุดประกอบ')}</a></small></div>
+  <div data-rfq-part-facts>${rfqPartFacts(null)}</div>
+  <div class="form-grid">${field('rfqx-qty',wfText('Quantity per year *','ปริมาณต่อปี *'),'','type="number" min="1" step="1"')}${field('rfqx-effective',wfText('Price needed from *','ต้องการใช้ราคาตั้งแต่ *'),addMonths(TODAY,2),`type="date" min="${TODAY}"`)}${field('rfqx-due',wfText('Reply deadline *','กำหนดตอบกลับ *'),addDays(TODAY,14),`type="date" min="${TODAY}"`)}</div>
   <div class="field"><label for="rfqx-note">${wfText('Message to suppliers *','ข้อความถึง Supplier *')}</label><textarea id="rfqx-note" maxlength="1000">${esc(wfText('Please quote this new part with a full cost breakdown.','กรุณาเสนอราคาชิ้นงานใหม่นี้ พร้อมแจกแจงต้นทุน'))}</textarea></div>
-  <fieldset class="rfq-invite"><legend>${wfText('Invite suppliers *','เชิญ Supplier *')}</legend>${suppliers.map(s=>`<label class="sc-pick"><input type="checkbox" data-rfq-invite="${s.id}"> ${esc(s.name)} ${s.candidate?`<span class="badge amber">${wfText('New vendor','รายใหม่')}</span>`:''}</label>`).join('')}</fieldset>
+  <fieldset class="rfq-invite" data-rfq-invites>${rfqInviteList(null)}</fieldset>
   <div class="rfq-form-actions"><a class="button" href="#rfq">${wfText('Cancel','ยกเลิก')}</a><button type="button" class="button primary" data-rfq-create>${wfText('Send RFQ','ส่ง RFQ')}</button></div></section>`;
 }
+document.addEventListener('change',ev=>{
+  if(!ev.target.matches?.('[data-rfq-part]'))return;
+  const item=db.items.find(i=>i.id===ev.target.value)||null,qty=document.getElementById('rfqx-qty');
+  document.querySelector('[data-rfq-part-facts]').innerHTML=rfqPartFacts(item);
+  document.querySelector('[data-rfq-invites]').innerHTML=rfqInviteList(item);
+  if(item&&Number(item.qty)>0)qty.value=item.qty;
+});
 function rfqDetailView(id){
   if(portal!=='roki')return rfqDenied();
   const e=rfqEvent(id);if(!e)return rfqDenied();
@@ -147,10 +183,12 @@ document.addEventListener('click',ev=>{
     if(e&&rfqAward(e,winner,win,lose)&&persistOrWarn()){render();toast(wfText('Winner selected. The New Part is waiting for WEBPARK Issue.','เลือกผู้ชนะแล้ว New Part รอ WEBPARK Issue'))}return;
   }
   const v=id=>document.getElementById(id).value.trim(),invited=[...document.querySelectorAll('[data-rfq-invite]:checked')].map(x=>x.dataset.rfqInvite);
-  const data={code:v('rfqx-code'),name:v('rfqx-name'),partType:v('rfqx-type'),rtp:v('rfqx-rtp'),drawing:v('rfqx-drawing'),qty:Number(v('rfqx-qty')),effective:v('rfqx-effective'),due:v('rfqx-due'),note:v('rfqx-note'),invited};
-  if(!data.code||!data.name||!data.partType||!data.drawing||!(data.qty>0)||!data.effective||!data.due||!data.note)return toast(wfText('Fill in every required field.','กรอกช่องที่มี * ให้ครบ'));
+  const part=rfqPickableParts().find(i=>i.id===v('rfqx-part'));
+  if(!part)return toast(wfText('Choose a part from Parts & assemblies.','เลือกชิ้นส่วนจากรายการชิ้นส่วนและชุดประกอบ'));
+  const type=partTypeOf(part);if(!type)return toast(wfText('Set the part type in Parts & assemblies first.','กำหนดประเภทงานของชิ้นส่วนนี้ที่หน้าชิ้นส่วนและชุดประกอบก่อน'));
+  const data={part:part.id,code:part.code,name:part.name,partType:type.id,format:type.format,rtp:part.rtp||part.code,drawing:part.drawing||'',children:structuredClone(part.children||[]),qty:Number(v('rfqx-qty')),effective:v('rfqx-effective'),due:v('rfqx-due'),note:v('rfqx-note'),invited};
+  if(!(data.qty>0)||!data.effective||!data.due||!data.note)return toast(wfText('Fill in every required field.','กรอกช่องที่มี * ให้ครบ'));
   if(invited.length<2||invited.length>5)return toast(wfText('Invite 2–5 suppliers.','เชิญ Supplier 2–5 ราย'));
-  if(db.items.some(i=>i.code===data.code))return toast(wfText('This part code already exists.','รหัสชิ้นส่วนนี้มีอยู่แล้ว'));
-  data.format=PART_TYPES.find(t=>t.id===data.partType).format;data.rtp=data.rtp||data.code;
+  const held=rfqHolders(part.code);if(invited.some(x=>held.has(x)))return toast(wfText('A selected supplier already supplies this part.','Supplier ที่เลือกส่งชิ้นส่วนนี้อยู่แล้ว'));
   const e=rfqCreate(data);if(persistOrWarn()){go('rfq/'+e.id);toast(wfText('RFQ sent to '+invited.length+' suppliers.','ส่ง RFQ ให้ Supplier '+invited.length+' รายแล้ว'))}
 });
