@@ -1,0 +1,182 @@
+{
+  "checks": [
+    {
+      "test": "M07 three header rows match supplied template exactly",
+      "result": "PASS",
+      "details": {
+        "downloadHeaderCells": 169,
+        "templateHeaderCells": 169
+      }
+    },
+    {
+      "test": "M07 contains exactly four data rows",
+      "result": "PASS",
+      "details": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "test": "Row 4: correct vendor / RTP material / approved price ×100",
+      "result": "PASS",
+      "details": {
+        "row": 4,
+        "mode": "2",
+        "vendor": "40110020",
+        "material": "FGA0104-004-A01",
+        "orderPrice": "13091",
+        "priceUnit": "100",
+        "validFrom": "2027-01-01",
+        "dateFormat": "ddmmyyyy"
+      }
+    },
+    {
+      "test": "Row 4: numeric price and effective date, text identifiers, SAP settings",
+      "result": "PASS",
+      "details": {
+        "row": 4,
+        "mode": "2",
+        "vendor": "40110020",
+        "material": "FGA0104-004-A01",
+        "orderPrice": "13091",
+        "priceUnit": "100",
+        "validFrom": "2027-01-01",
+        "dateFormat": "ddmmyyyy"
+      }
+    },
+    {
+      "test": "Row 5: correct vendor / RTP material / approved price ×100",
+      "result": "PASS",
+      "details": {
+        "row": 5,
+        "mode": "2",
+        "vendor": "40110020",
+        "material": "MSP0101-001-A01",
+        "orderPrice": "5062",
+        "priceUnit": "100",
+        "validFrom": "2027-01-01",
+        "dateFormat": "ddmmyyyy"
+      }
+    },
+    {
+      "test": "Row 5: numeric price and effective date, text identifiers, SAP settings",
+      "result": "PASS",
+      "details": {
+        "row": 5,
+        "mode": "2",
+        "vendor": "40110020",
+        "material": "MSP0101-001-A01",
+        "orderPrice": "5062",
+        "priceUnit": "100",
+        "validFrom": "2027-01-01",
+        "dateFormat": "ddmmyyyy"
+      }
+    },
+    {
+      "test": "Row 6: correct vendor / RTP material / approved price ×100",
+      "result": "PASS",
+      "details": {
+        "row": 6,
+        "mode": "2",
+        "vendor": "40110034",
+        "material": "FGA0103-003-A01",
+        "orderPrice": "14156",
+        "priceUnit": "100",
+        "validFrom": "2027-01-01",
+        "dateFormat": "ddmmyyyy"
+      }
+    },
+    {
+      "test": "Row 6: numeric price and effective date, text identifiers, SAP settings",
+      "result": "PASS",
+      "details": {
+        "row": 6,
+        "mode": "2",
+        "vendor": "40110034",
+        "material": "FGA0103-003-A01",
+        "orderPrice": "14156",
+        "priceUnit": "100",
+        "validFrom": "2027-01-01",
+        "dateFormat": "ddmmyyyy"
+      }
+    },
+    {
+      "test": "Row 7: correct vendor / RTP material / approved price ×100",
+      "result": "PASS",
+      "details": {
+        "row": 7,
+        "mode": "2",
+        "vendor": "40110046",
+        "material": "MSP0102-002-A01",
+        "orderPrice": "3459",
+        "priceUnit": "100",
+        "validFrom": "2027-01-01",
+        "dateFormat": "ddmmyyyy"
+      }
+    },
+    {
+      "test": "Row 7: numeric price and effective date, text identifiers, SAP settings",
+      "result": "PASS",
+      "details": {
+        "row": 7,
+        "mode": "2",
+        "vendor": "40110046",
+        "material": "MSP0102-002-A01",
+        "orderPrice": "3459",
+        "priceUnit": "100",
+        "validFrom": "2027-01-01",
+        "dateFormat": "ddmmyyyy"
+      }
+    },
+    {
+      "test": "Only the four intended material codes are exported",
+      "result": "PASS",
+      "details": null
+    }
+  ],
+  "rows": [
+    {
+      "row": 4,
+      "mode": "2",
+      "vendor": "40110020",
+      "material": "FGA0104-004-A01",
+      "orderPrice": "13091",
+      "priceUnit": "100",
+      "validFrom": "2027-01-01",
+      "dateFormat": "ddmmyyyy"
+    },
+    {
+      "row": 5,
+      "mode": "2",
+      "vendor": "40110020",
+      "material": "MSP0101-001-A01",
+      "orderPrice": "5062",
+      "priceUnit": "100",
+      "validFrom": "2027-01-01",
+      "dateFormat": "ddmmyyyy"
+    },
+    {
+      "row": 6,
+      "mode": "2",
+      "vendor": "40110034",
+      "material": "FGA0103-003-A01",
+      "orderPrice": "14156",
+      "priceUnit": "100",
+      "validFrom": "2027-01-01",
+      "dateFormat": "ddmmyyyy"
+    },
+    {
+      "row": 7,
+      "mode": "2",
+      "vendor": "40110046",
+      "material": "MSP0102-002-A01",
+      "orderPrice": "3459",
+      "priceUnit": "100",
+      "validFrom": "2027-01-01",
+      "dateFormat": "ddmmyyyy"
+    }
+  ],
+  "source": "Browser-downloaded file; independent ZIP/XML read only. No spreadsheet re-export."
+}

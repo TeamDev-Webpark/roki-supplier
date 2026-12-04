@@ -1,0 +1,402 @@
+{
+  "date": "2026-12-04",
+  "environment": "Local demo http://127.0.0.1:4173",
+  "cases": [
+    {
+      "code": "EX1-INJ-COVER",
+      "quote": "Q-2026-0244",
+      "supplier": "s1",
+      "kind": "injection",
+      "expectedPrice": 50.62
+    },
+    {
+      "code": "EX2-RUB-TUBE",
+      "quote": "Q-2026-0246",
+      "supplier": "s2",
+      "kind": "rubber",
+      "expectedPrice": 34.59
+    },
+    {
+      "code": "EX3-ASSY-CLEANER",
+      "quote": "Q-2026-0248",
+      "supplier": "s3",
+      "kind": "assembly",
+      "expectedPrice": 141.56
+    },
+    {
+      "code": "EX4-ASSY-DUCT",
+      "quote": "Q-2026-0250",
+      "supplier": "s1",
+      "kind": "transport",
+      "expectedPrice": 130.91
+    }
+  ],
+  "checks": [
+    {
+      "test": "Initial four presentation examples",
+      "result": "PASS",
+      "cases": [
+        {
+          "code": "EX1-INJ-COVER",
+          "quote": "Q-2026-0244",
+          "supplier": "s1",
+          "kind": "injection",
+          "expectedPrice": 50.62
+        },
+        {
+          "code": "EX2-RUB-TUBE",
+          "quote": "Q-2026-0246",
+          "supplier": "s2",
+          "kind": "rubber",
+          "expectedPrice": 34.59
+        },
+        {
+          "code": "EX3-ASSY-CLEANER",
+          "quote": "Q-2026-0248",
+          "supplier": "s3",
+          "kind": "assembly",
+          "expectedPrice": 141.56
+        },
+        {
+          "code": "EX4-ASSY-DUCT",
+          "quote": "Q-2026-0250",
+          "supplier": "s1",
+          "kind": "transport",
+          "expectedPrice": 130.91
+        }
+      ]
+    },
+    {
+      "test": "WEBPARK Check cannot edit supplier cost form",
+      "result": "PASS"
+    },
+    {
+      "test": "Return requires a reason",
+      "result": "PASS"
+    },
+    {
+      "test": "EX2-RUB-TUBE return to Supplier Issue",
+      "result": "PASS",
+      "message": "Saved: Returned for correction"
+    },
+    {
+      "test": "EX3-ASSY-CLEANER return to Supplier Issue",
+      "result": "PASS",
+      "message": "Saved: Returned for correction"
+    },
+    {
+      "test": "EX4-ASSY-DUCT return to Supplier Issue",
+      "result": "PASS",
+      "message": "Saved: Returned for correction"
+    },
+    {
+      "test": "EX1 CycleTime × ChargeRate ÷ Cavity",
+      "result": "PASS",
+      "inputs": "100 seconds × 0.5 THB/sec ÷ 2",
+      "actual": "25.00",
+      "secondCavity": 4,
+      "secondActual": "12.50"
+    },
+    {
+      "test": "EX1 empty added process row blocks draft and submission",
+      "result": "PASS",
+      "message": "Line 3 of C · Process has no cost. Fill it in or delete it (×) before saving."
+    },
+    {
+      "test": "EX1 free-name process row and live calculation",
+      "result": "PASS",
+      "actual": "2.00"
+    },
+    {
+      "test": "Profit above 15.00% blocks native form submission",
+      "result": "PASS",
+      "value": "15.01",
+      "rangeOverflow": true
+    },
+    {
+      "test": "EX1 supplier submission and editing locked after issue",
+      "result": "PASS",
+      "price": 50.62,
+      "quote": "Q-2026-0244",
+      "status": "Supplier approval",
+      "editButtonCount": 0
+    },
+    {
+      "test": "EX4 empty special transport row blocks saving",
+      "result": "PASS"
+    },
+    {
+      "test": "EX4 normal trip, special cost, removal and manage fee",
+      "result": "PASS",
+      "trip": "2800 / 100 = 28.00",
+      "special": "400 / 100 = 4.00",
+      "withManageFee": "(28 + 4) × 1.07 = 34.24",
+      "afterRemoval": 29.96
+    },
+    {
+      "test": "EX4 packaging price / pieces",
+      "result": "PASS",
+      "input": "50 / 30",
+      "actual": 1.67
+    },
+    {
+      "test": "EX4 Other reason with empty details blocks submission",
+      "result": "PASS"
+    },
+    {
+      "test": "EX4 supplier submission",
+      "result": "PASS",
+      "price": 130.91
+    },
+    {
+      "test": "EX2 direct process price with blank Cavity, Time and Charge",
+      "result": "PASS",
+      "direct": 12.5,
+      "secondLine": 1.2,
+      "totalProcess": 13.7,
+      "cavity": {
+        "required": false,
+        "valid": true,
+        "value": ""
+      }
+    },
+    {
+      "test": "EX2 save and reload preserves direct process cost",
+      "result": "PASS",
+      "actual": 13.7
+    },
+    {
+      "test": "EX2 direct process submitted without cycle/cavity validation errors",
+      "result": "PASS"
+    },
+    {
+      "test": "EX3 base 100 + Loss 2% + Management 3% = 105; Management 4% =106 independently",
+      "result": "PASS"
+    },
+    {
+      "test": "EX3 saved separate Loss 2% / Management 3%; supplier approver cannot edit costs",
+      "result": "PASS"
+    },
+    {
+      "test": "Supplier approval blocked without confirmation; EX3 reaches WEBPARK Issue",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0246 Supplier Approve → WEBPARK Issue",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0244 Supplier Approve → WEBPARK Issue",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0250 Supplier Approve → WEBPARK Issue",
+      "result": "PASS"
+    },
+    {
+      "test": "WEBPARK Check cannot advance a quotation awaiting Issue",
+      "result": "PASS"
+    },
+    {
+      "test": "EX4 old/new comparison: changed 2800,100 and revised 28/4 red; unchanged special0 normal",
+      "result": "PASS",
+      "details": [
+        {
+          "changed": false,
+          "color": "rgb(105, 122, 141)",
+          "text": "Truck round trip"
+        },
+        {
+          "changed": true,
+          "color": "rgb(193, 18, 31)",
+          "text": "3,200 2,800"
+        },
+        {
+          "changed": true,
+          "color": "rgb(193, 18, 31)",
+          "text": "600 100"
+        },
+        {
+          "changed": false,
+          "color": "rgb(105, 122, 141)",
+          "text": "0"
+        },
+        {
+          "changed": false,
+          "color": "rgb(105, 122, 141)",
+          "text": "5.33"
+        },
+        {
+          "changed": true,
+          "color": "rgb(193, 18, 31)",
+          "text": "28.00"
+        },
+        {
+          "changed": false,
+          "color": "rgb(188, 84, 84)",
+          "text": "+22.67"
+        },
+        {
+          "changed": false,
+          "color": "rgb(105, 122, 141)",
+          "text": "Extra trip cost difference"
+        },
+        {
+          "changed": false,
+          "color": "rgb(105, 122, 141)",
+          "text": "0"
+        },
+        {
+          "changed": false,
+          "color": "rgb(105, 122, 141)",
+          "text": "100"
+        },
+        {
+          "changed": false,
+          "color": "rgb(105, 122, 141)",
+          "text": "400"
+        },
+        {
+          "changed": false,
+          "color": "rgb(105, 122, 141)",
+          "text": "—"
+        },
+        {
+          "changed": true,
+          "color": "rgb(193, 18, 31)",
+          "text": "4.00"
+        },
+        {
+          "changed": false,
+          "color": "rgb(105, 122, 141)",
+          "text": "—"
+        }
+      ]
+    },
+    {
+      "test": "WEBPARK e-sign requires confirmation; EX1 Issue → Check",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0246 WEBPARK issue → Awaiting check",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0248 WEBPARK issue → Awaiting check",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0250 WEBPARK issue → Awaiting check",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0244 WEBPARK Check → Awaiting approval",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0246 WEBPARK check → Awaiting approval",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0248 WEBPARK check → Awaiting approval",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0250 WEBPARK check → Awaiting approval",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0244 WEBPARK Approve completed",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0246 WEBPARK approve → Approved",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0248 WEBPARK approve → Approved",
+      "result": "PASS"
+    },
+    {
+      "test": "Q-2026-0250 WEBPARK approve → Approved",
+      "result": "PASS"
+    },
+    {
+      "test": "EX4 printable form includes special transport, red revisions, all 5 current-round approvals",
+      "result": "PASS"
+    },
+    {
+      "test": "WEBPARK Approve role cannot download M07 (read-only)",
+      "result": "PASS"
+    },
+    {
+      "test": "M07 downloaded via browser; exported 4 rows removed from not-yet-exported list",
+      "result": "PASS"
+    },
+    {
+      "test": "M07 export timestamps retained for all 4 approved examples",
+      "result": "PASS"
+    },
+    {
+      "test": "M07 empty selection disables download",
+      "result": "PASS"
+    },
+    {
+      "test": "EX1-INJ-COVER printable final price 50.62 and completed current-round signatures",
+      "result": "PASS"
+    },
+    {
+      "test": "EX2-RUB-TUBE printable final price 34.59 and completed current-round signatures",
+      "result": "PASS"
+    },
+    {
+      "test": "EX3-ASSY-CLEANER printable final price 141.56 and completed current-round signatures",
+      "result": "PASS"
+    },
+    {
+      "test": "EX4-ASSY-DUCT printable final price 130.91 and completed current-round signatures",
+      "result": "PASS"
+    },
+    {
+      "test": "Thai printable EX4 view retains 130.91 / special transport34.24 and all current-round names/dates",
+      "result": "PASS"
+    },
+    {
+      "test": "Duplicate SAP vendor/material key is rejected before export",
+      "result": "FAIL",
+      "details": "Warning only; two duplicate rows downloaded via UI."
+    },
+    {
+      "test": "All 6 visible RFQ parts and 4 New Part items excluded from M07 eligible list",
+      "result": "PASS",
+      "details": [
+        "NP-CASE-2608",
+        "NP-COVER-2607",
+        "NP-BRACKET-2606",
+        "NP-DUCT-2603",
+        "NP-SEAL-2602",
+        "NP-CLIP-2601"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "M07-DUP-01",
+      "severity": "P2",
+      "status": "OPEN",
+      "title": "Duplicate vendor + material rows can still be exported",
+      "reproduce": [
+        "WEBPARK Issue → Export to SAP (M07)",
+        "Select only Q-2026-0011 and Q-DIRECT-BASE-1 (Vendor40110020 / Material S001571-004-01)",
+        "Warning appears, Create M07 file (2) remains enabled",
+        "Click export: browser downloads two duplicate vendor/material rows"
+      ],
+      "expected": "Prevent conflicting duplicate SAP keys before file generation, or require explicit reconciliation.",
+      "actual": "Warning only; M07 file created: 2 lines.",
+      "evidence": [
+        "13-m07-duplicate-warning.jpg",
+        "M07-duplicate-risk-evidence.xlsx"
+      ]
+    }
+  ]
+}

@@ -67,7 +67,7 @@ function deskNavBadge(id){
   if(id==='new-parts')count=db.items.filter(i=>itemStage(i)==='newpart').length;
   if(id==='approvals')count=visibleQuotes().filter(pendingForRole).length;
   if(id==='sent')count=visibleQuotes().filter(q=>['ROKI Issue','ROKI Check','ROKI Approve'].includes(q.status)).length;
- }else if(id==='rfq')count=db.items.filter(i=>i.supplier===user.supplier&&i.rfq&&!i.rfqClosed&&!db.quotes.some(q=>q.item===i.id)).length;
+ }else if(id==='rfq')count=db.items.filter(i=>{if(i.supplier!==user.supplier||!i.rfq||i.rfqClosed)return false;const e=rfqEvent(i.rfq),k=e&&rfqOfferState(e,i).key;return user.role==='Approve'?k==='approval':k==='toquote'}).length;
  else if(id==='new-parts')count=db.items.filter(i=>i.supplier===user.supplier&&itemStage(i)==='newpart').length;
  else if(id==='approvals')count=visibleQuotes().filter(workflowQueue).length+(user.role==='Issue'?deskSentPairs().filter(r=>!r.phase.historical&&r.phase.key==='waiting').length:0);
  return count?`<b class="count">${count}</b>`:'';

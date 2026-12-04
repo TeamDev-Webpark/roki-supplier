@@ -31,13 +31,29 @@ run('report filters, complete CSV export and Supplier data scope',async({base,co
  for(const key of ['requests','quotes','schedules','suppliers','activity','notifications']){
   await report(key).click();assert(await table.count(),`${key} renders data`);
  }
+ // Value & cost: the dashboard's plan value as a report; same totals for the same range and filters
+ await report('value').click();assert(await table.count()>0,'Value report renders data');
+ const value=async extra=>page.evaluate(extra=>{const s={...FinanceDash.defaults(),stage:'',...extra},r=FinanceDash.calculate(s).current;return {dash:r.total,report:reportResult().rows.reduce((a,x)=>a+x.amount,0),rows:reportResult().rows}},extra);
+ let v=await value({});assert(Math.abs(v.dash-v.report)<0.01,'Parts view adds up to the dashboard total for this year');
+ await filter('supplier').selectOption('s6');v=await value({supplier:'s6'});
+ assert(v.rows.length>0&&v.rows.every(r=>r.supplier==='s6')&&Math.abs(v.dash-v.report)<0.01,'Supplier filter goes into the value calculation');
+ await filter('from').fill('2026-03-01');await filter('to').fill('2026-03-31');v=await value({supplier:'s6',from:'2026-03-01',to:'2026-03-31'});
+ assert(Math.abs(v.dash-v.report)<0.01,'Date range goes into the value calculation');
+ await filter('valueBy').selectOption('months');v=await value({supplier:'s6',from:'2026-03-01',to:'2026-03-31'});assert.equal(v.rows.length,1,'One month in range');assert(Math.abs(v.rows[0].amount-v.dash)<0.01);
+ await page.locator('[data-report-reset]').click();await report('value').click();await filter('valueBy').selectOption('months');
+ v=await value({});assert.equal(v.rows.length,12,'Twelve months by default');assert(Math.abs(v.report-v.dash)<0.01,'Months add up to the year');
+ await filter('valueBy').selectOption('suppliers');v=await value({});assert(Math.abs(v.report-v.dash)<0.01,'Suppliers add up to the year');
+ const [valueFile]=await Promise.all([page.waitForEvent('download'),exportButton.click()]);
+ const valueCsv=fs.readFileSync(await valueFile.path(),'utf8');assert.equal(valueCsv.trim().split(/\r\n/).length,v.rows.length+1,'Value CSV has every row');
+ await page.evaluate(()=>I18N.set('th'));await shot(page,'webpark-report-value-th.png',{fullPage:false});await page.evaluate(()=>I18N.set('en'));
+ await page.locator('[data-report-reset]').click();
  await report('requests').click();await filter('sla').selectOption('overdue');assert(await page.evaluate(()=>reportResult().rows.every(r=>r.late&&!r.response)));
  await page.locator('[data-report-reset]').click();await page.evaluate(()=>I18N.set('th'));await report('prices').click();
  await shot(page,'webpark-report-center-th.png',{fullPage:false});
  await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Report layout stays within mobile viewport');
  await switchTo(page,base,'supplier','s2-approve','records');
  assert.equal(await filter('supplier').count(),0);
- for(const key of ['prices','requests','quotes','schedules','suppliers','activity','notifications']){
+ for(const key of ['prices','requests','quotes','schedules','suppliers','activity','value','notifications']){
   await report(key).click();
   assert(await page.evaluate(()=>reportResult().rows.every(row=>row.supplier===user.supplier||!row.supplier)),`Supplier report isolation: ${key}`);
  }

@@ -1,0 +1,72 @@
+<div id="cost-chart-choices">
+  <h2>เลือกมุมมองตามคำถามที่อยากตอบ</h2>
+  <p class="text-small text-muted">ตัวอย่างแนวคิด · ข้อมูลสมมติ · หน่วยล้านบาท</p>
+  <div class="viz-controls">
+    <label class="form-label">มุมมอง
+      <select class="form-select" id="cost-chart-mode">
+        <option value="compare">เทียบหมวดระหว่างสองงวด</option>
+        <option value="waterfall">แยกเหตุที่ยอดเพิ่มหรือลด</option>
+        <option value="line">ดูแนวโน้มทีละหมวด</option>
+        <option value="mix">ดูสัดส่วนต้นทุน 100%</option>
+        <option value="heatmap">ดูเดือน × หมวดต้นทุน</option>
+        <option value="rank">จัดอันดับหมวดที่ใช้เงินมาก</option>
+      </select>
+    </label>
+    <label class="form-label" id="cost-line-field" hidden>หมวดต้นทุน
+      <select class="form-select" id="cost-line-category">
+        <option>วัตถุดิบและชิ้นส่วน</option><option>กระบวนการผลิต</option><option>บรรจุและขนส่ง</option><option>แม่พิมพ์และอะไหล่</option><option>กำไรและค่าบริหาร</option>
+      </select>
+    </label>
+  </div>
+  <section id="cost-choice-chart" data-viz-composition>
+    <div data-viz-container></div>
+  </section>
+  <details id="cost-share-values" hidden>
+    <summary>ตัวเลขต้นทุนและยอดรวมที่ใช้คิดสัดส่วน</summary>
+    <ul></ul>
+  </details>
+  <script type="application/json" id="cost-choice-source">
+    {"columns":["เดือน","วัตถุดิบและชิ้นส่วน","กระบวนการผลิต","บรรจุและขนส่ง","แม่พิมพ์และอะไหล่","กำไรและค่าบริหาร"],"rows":[["ม.ค.",2.5,2,1,0.5,1],["ก.พ.",2.6,2.1,1,0.5,1.1],["มี.ค.",2.5,2.3,1.1,0.6,1.1],["เม.ย.",3,2.4,1.2,0.6,1.2],["พ.ค.",3.6,2.6,1.2,0.7,1.3],["มิ.ย.",4.2,2.8,1.3,0.7,1.4]]}
+  </script>
+  <script type="application/json" data-viz-chart data-mode="compare">
+    {"id":"cost-choice-compare","title":"หมวดไหนทำให้ยอดเพิ่มขึ้น?","description":"ข้อมูลสมมติ: พ.ค. เทียบ มิ.ย. · ล้านบาท","height":330,"spec":{"type":"bar","x":"หมวด","y":["พ.ค.","มิ.ย."],"yLabel":"ล้านบาท","showValues":true,"valueFormat":{"style":"decimal","maximumFractionDigits":2}},"columns":["หมวด","พ.ค.","มิ.ย."],"rows":[["วัตถุดิบและชิ้นส่วน",3.6,4.2],["กระบวนการผลิต",2.6,2.8],["บรรจุและขนส่ง",1.2,1.3],["แม่พิมพ์และอะไหล่",0.7,0.7],["กำไรและค่าบริหาร",1.3,1.4]]}
+  </script>
+  <script type="application/json" data-viz-chart data-mode="waterfall">
+    {"id":"cost-choice-waterfall","title":"ยอดเปลี่ยนจากราคา ปริมาณ หรือรายการใหม่?","description":"ข้อมูลสมมติแสดงหลักการแยกสาเหตุ · ไม่ใช่ผลวิเคราะห์ข้อมูลจริง","height":330,"spec":{"type":"waterfall","x":"สาเหตุ","y":"ผลต่าง","beginning":9.4,"ending":10.4,"yLabel":"ล้านบาท","valueFormat":{"style":"decimal","maximumFractionDigits":2}},"columns":["สาเหตุ","ผลต่าง"],"rows":[["ราคาที่เปลี่ยน",0.3],["ปริมาณแผนเพิ่ม",0.9],["ชิ้นส่วนใหม่",0.2],["รายการที่ลดลง",-0.4]]}
+  </script>
+  <script type="application/json" data-viz-chart data-mode="line">
+    {"id":"cost-choice-line","title":"หมวดที่เลือกเพิ่มขึ้นต่อเนื่องหรือกระโดดบางเดือน?","description":"ข้อมูลสมมติ · เลือกดูทีละหมวดเพื่อลดการแย่งสายตา","height":330,"spec":{"type":"line","x":"เดือน","y":"วัตถุดิบและชิ้นส่วน","yLabel":"ล้านบาท","showValues":true,"showLegend":false,"valueFormat":{"style":"decimal","maximumFractionDigits":2}},"columns":["เดือน","วัตถุดิบและชิ้นส่วน","กระบวนการผลิต","บรรจุและขนส่ง","แม่พิมพ์และอะไหล่","กำไรและค่าบริหาร"],"rows":[["ม.ค.",2.5,2,1,0.5,1],["ก.พ.",2.6,2.1,1,0.5,1.1],["มี.ค.",2.5,2.3,1.1,0.6,1.1],["เม.ย.",3,2.4,1.2,0.6,1.2],["พ.ค.",3.6,2.6,1.2,0.7,1.3],["มิ.ย.",4.2,2.8,1.3,0.7,1.4]]}
+  </script>
+  <script type="application/json" data-viz-chart data-mode="mix">
+    {"id":"cost-choice-mix","title":"โครงสร้างต้นทุนเปลี่ยนไปอย่างไร?","description":"ข้อมูลสมมติ · แต่ละเดือนรวมเป็น 100% · สัดส่วนคิดเฉพาะหมวดที่เปิดแสดง","height":330,"spec":{"type":"stackedBar100","x":"เดือน","y":["วัตถุดิบและชิ้นส่วน","กระบวนการผลิต","บรรจุและขนส่ง","แม่พิมพ์และอะไหล่","กำไรและค่าบริหาร"],"yLabel":"สัดส่วนต้นทุน"},"columns":["เดือน","วัตถุดิบและชิ้นส่วน","กระบวนการผลิต","บรรจุและขนส่ง","แม่พิมพ์และอะไหล่","กำไรและค่าบริหาร"],"rows":[["ม.ค.",2.5,2,1,0.5,1],["ก.พ.",2.6,2.1,1,0.5,1.1],["มี.ค.",2.5,2.3,1.1,0.6,1.1],["เม.ย.",3,2.4,1.2,0.6,1.2],["พ.ค.",3.6,2.6,1.2,0.7,1.3],["มิ.ย.",4.2,2.8,1.3,0.7,1.4]]}
+  </script>
+  <script type="application/json" data-viz-chart data-mode="heatmap">
+    {"id":"cost-choice-heatmap","title":"เงินอยู่ที่หมวดไหน ในเดือนไหน?","description":"ข้อมูลสมมติ · สีเข้มหมายถึงมูลค่าสูงกว่า ใช้สเกลเดียวกันทั้งตาราง","height":330,"spec":{"type":"heatmap","x":"เดือน","y":"หมวด","value":"มูลค่า","xOrder":["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย."],"yOrder":["วัตถุดิบและชิ้นส่วน","กระบวนการผลิต","บรรจุและขนส่ง","แม่พิมพ์และอะไหล่","กำไรและค่าบริหาร"],"showValues":true,"valueFormat":{"style":"decimal","maximumFractionDigits":2}},"columns":["เดือน","หมวด","มูลค่า"],"rows":[["ม.ค.","วัตถุดิบและชิ้นส่วน",2.5],["ม.ค.","กระบวนการผลิต",2],["ม.ค.","บรรจุและขนส่ง",1],["ม.ค.","แม่พิมพ์และอะไหล่",0.5],["ม.ค.","กำไรและค่าบริหาร",1],["ก.พ.","วัตถุดิบและชิ้นส่วน",2.6],["ก.พ.","กระบวนการผลิต",2.1],["ก.พ.","บรรจุและขนส่ง",1],["ก.พ.","แม่พิมพ์และอะไหล่",0.5],["ก.พ.","กำไรและค่าบริหาร",1.1],["มี.ค.","วัตถุดิบและชิ้นส่วน",2.5],["มี.ค.","กระบวนการผลิต",2.3],["มี.ค.","บรรจุและขนส่ง",1.1],["มี.ค.","แม่พิมพ์และอะไหล่",0.6],["มี.ค.","กำไรและค่าบริหาร",1.1],["เม.ย.","วัตถุดิบและชิ้นส่วน",3],["เม.ย.","กระบวนการผลิต",2.4],["เม.ย.","บรรจุและขนส่ง",1.2],["เม.ย.","แม่พิมพ์และอะไหล่",0.6],["เม.ย.","กำไรและค่าบริหาร",1.2],["พ.ค.","วัตถุดิบและชิ้นส่วน",3.6],["พ.ค.","กระบวนการผลิต",2.6],["พ.ค.","บรรจุและขนส่ง",1.2],["พ.ค.","แม่พิมพ์และอะไหล่",0.7],["พ.ค.","กำไรและค่าบริหาร",1.3],["มิ.ย.","วัตถุดิบและชิ้นส่วน",4.2],["มิ.ย.","กระบวนการผลิต",2.8],["มิ.ย.","บรรจุและขนส่ง",1.3],["มิ.ย.","แม่พิมพ์และอะไหล่",0.7],["มิ.ย.","กำไรและค่าบริหาร",1.4]]}
+  </script>
+  <script type="application/json" data-viz-chart data-mode="rank">
+    {"id":"cost-choice-rank","title":"ควรเริ่มลดต้นทุนที่หมวดไหนก่อน?","description":"ข้อมูลสมมติ · มูลค่ารวม ม.ค.–มิ.ย. · ล้านบาท","height":330,"spec":{"type":"horizontalBar","y":"หมวด","x":"มูลค่า","xLabel":"ล้านบาท","sortOrder":"descending","showValues":true,"valueFormat":{"style":"decimal","maximumFractionDigits":2}},"columns":["หมวด","มูลค่า"],"rows":[["วัตถุดิบและชิ้นส่วน",18.4],["กระบวนการผลิต",14.2],["กำไรและค่าบริหาร",7.1],["บรรจุและขนส่ง",6.8],["แม่พิมพ์และอะไหล่",3.6]]}
+  </script>
+</div>
+<style>
+#cost-chart-choices{display:grid;gap:calc(var(--font-size-base)*1)}
+#cost-chart-choices>h2{margin:0}
+#cost-chart-choices .viz-controls{margin:0}
+#cost-chart-choices #cost-share-values ul{margin:calc(var(--font-size-base)*.5) 0 0;padding-left:calc(var(--font-size-base)*1.5)}
+</style>
+<script type="module">
+import {mountChart} from 'https://persistent.oaistatic.com/plugins/visualize/charts/1.8.1/element.js';
+const root=document.getElementById('cost-chart-choices');
+const configs=Object.fromEntries([...root.querySelectorAll('[data-viz-chart]')].map(el=>[el.dataset.mode,JSON.parse(el.textContent)]));
+const mode=root.querySelector('#cost-chart-mode'),category=root.querySelector('#cost-line-category'),lineField=root.querySelector('#cost-line-field'),counts=root.querySelector('#cost-share-values');
+const source=JSON.parse(root.querySelector('#cost-choice-source').textContent);
+for(const row of source.rows){const li=document.createElement('li');li.textContent=row[0]+' · รวม '+row.slice(1).reduce((a,b)=>a+b,0).toFixed(2)+' ล้านบาท · '+source.columns.slice(1).map((label,i)=>label+' '+row[i+1].toFixed(2)).join(' / ');counts.querySelector('ul').append(li)}
+const saved=window.openai?.widgetState?.modelContent;
+if(saved&&configs[saved.mode])mode.value=saved.mode;
+if(saved&&[...category.options].some(o=>o.value===saved.category))category.value=saved.category;
+function selectedConfig(){const config=JSON.parse(JSON.stringify(configs[mode.value]));if(mode.value==='line'){config.spec.y=category.value;config.description='ข้อมูลสมมติ · '+category.value+' · ล้านบาท'}return config}
+lineField.hidden=mode.value!=='line';counts.hidden=mode.value!=='mix';
+const chart=mountChart(root.querySelector('[data-viz-container]'),selectedConfig());
+function update(save){lineField.hidden=mode.value!=='line';counts.hidden=mode.value!=='mix';chart.config=selectedConfig();if(save&&window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{mode:mode.value,category:category.value},privateContent:null}).catch(()=>{})}
+mode.addEventListener('change',()=>update(true));category.addEventListener('change',()=>update(true));
+window.addEventListener('openai:set_globals',event=>{const s=event.detail?.globals?.widgetState?.modelContent;if(!s||!configs[s.mode])return;mode.value=s.mode;if([...category.options].some(o=>o.value===s.category))category.value=s.category;update(false)});
+</script>

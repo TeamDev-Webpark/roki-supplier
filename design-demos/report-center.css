@@ -55,3 +55,7 @@
  .report-table-heading {align-items:flex-start}
  .report-pagination {flex-wrap:wrap}
 }
+
+/* Value & cost: baht amounts and a date range are longer than counts */
+.report-metrics[data-report-metrics=value] strong{font-size:21px;overflow-wrap:anywhere}
+.report-col-amount,.report-col-impact,[class*=report-col-cost-]{white-space:nowrap}

@@ -27,13 +27,14 @@ function stageExamples(){
   const cases=[
     {code:'EX1-INJ-COVER',name:'COVER, AIR/C — injection (cycle time)',supplier:'s1',type:'sp-injection',rtp:'MSP0101-001-A01',kind:'injection',next:k=>STAGE_BASE.injection(k)},
     {code:'EX2-RUB-TUBE',name:'TUBE, AIR CONN — rubber (direct process price)',supplier:'s2',type:'sp-rubber',rtp:'MSP0102-002-A01',kind:'rubber',next:k=>STAGE_BASE.rubber(k)},
-    {code:'EX3-ASSY-CLEANER',name:'AIR CLEANER ASSY — management % and loss %',supplier:'s3',type:'assy-large',rtp:'FGA0103-003-A01',kind:'assembly',next:k=>({...STAGE_BASE.assembly(k),adj:{management:k>1?4:3,loss:2,componentLoss:k>1?1.5:1}})},
-    {code:'EX4-ASSY-DUCT',name:'DUCT ASSY — special transport (volatile price)',supplier:'s1',type:'assy-variable',rtp:'FGA0104-004-A01',kind:'assembly',next:k=>{const v=STAGE_BASE.assembly(k);if(k>1){v.transport=[...v.transport,{name:'ส่วนต่างค่าเที่ยว (พิเศษ)',trip:0,qty:600,extra:400,special:true}];v.adj={transportFee:7}}return v}}
+    {code:'EX3-ASSY-CLEANER',name:'AIR CLEANER ASSY — management % and loss %',supplier:'s3',type:'assy-large',rtp:'FGA0103-003-A01',kind:'assembly',qty:2400,next:k=>({...STAGE_BASE.assembly(k),adj:{management:k>1?4:3,loss:2,componentLoss:k>1?1.5:1}})},
+    {code:'EX4-ASSY-DUCT',name:'DUCT ASSY — special transport (volatile price)',supplier:'s1',type:'assy-variable',rtp:'FGA0104-004-A01',kind:'assembly',qty:1800,next:k=>{const v=STAGE_BASE.assembly(k);if(k>1){v.transport=[...v.transport,{name:'ส่วนต่างค่าเที่ยว (พิเศษ)',trip:0,qty:600,extra:400,special:true}];v.adj={transportFee:7}}return v}}
   ];
   for(const x of cases){
-    const item=stageItem(x.code,x.name,x.supplier,x.type,{rtp:x.rtp});
-    const spec={quantity:item.qty,drawing:item.drawing,effective:'2026-08-01'};
-    const before=ctx.quoteFor(item,'Approved','2026-07-20',null,stageCosts(item,spec,x.next(1)));
+    /* assemblies are planned per month (2,400 / 1,800 sets), single parts per year; the current prices started in March */
+    const item=stageItem(x.code,x.name,x.supplier,x.type,{rtp:x.rtp,qty:x.qty});
+    const spec={quantity:item.qty,drawing:item.drawing,effective:'2026-03-01'};
+    const before=ctx.quoteFor(item,'Approved','2026-02-16',null,stageCosts(item,spec,x.next(1)));
     const current=ctx.quoteFor(item,'ROKI Check','2026-11-20',null,stageCosts(item,spec,x.next(1.06)));
     current.baseline=snapshotOf(before);current.previous=before.total;current.revision=1;current.effective='2027-01-01';
     current.remark='Price revision: material and handling rates changed; see the red figures.';

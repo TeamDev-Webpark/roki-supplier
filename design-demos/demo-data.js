@@ -34,7 +34,12 @@ function addIssueQueueDemo(data){
 /* Version 5: every work queue keeps enough sample work to demonstrate the five-step flow. Runs once per browser
    record and only fills what is short, so a store that still has work is left as it is. */
 /* the mass-production suppliers; RFQ candidates get their own sample rounds (stage-demo.js) */
-const coreSuppliers=()=>suppliers.filter(s=>!s.candidate);
+/* the three original mass-production suppliers; the wider network (s6–s8) gets its own sample set in version 9 */
+const coreSuppliers=()=>suppliers.filter(s=>['s1','s2','s3'].includes(s.id));
+/* when the first approved price of a sample part was quoted: spread over the past two years, so the plan value runs through
+   the whole year instead of starting in one month. Deterministic per part id. */
+const DEMO_STARTS=['2025-02-17','2025-04-21','2025-06-16','2025-08-18','2025-09-15','2025-11-17','2025-12-15','2026-03-16'];
+const demoStart=item=>DEMO_STARTS[(Number(String(item.id).slice(1))||0)%DEMO_STARTS.length];
 function topUpQueueDemo(data){
   for(const key of ['priceRequests','notifications','quotes','items','history','emails','audit'])data[key]||=[];
   const ctx=demoContext(data,seed()),{day,request,dispatch,newItem,quoteFor}=ctx;
@@ -42,7 +47,7 @@ function topUpQueueDemo(data){
   const make=(supplier,status,offset)=>{
     let code;do{n++;code=`${supplier==='s1'?'17230':supplier==='s2'?'17253':'17211'}-WP${String(n).padStart(2,'0')}-9000`}while(data.items.some(i=>i.code===code));
     const item=newItem(supplier,n,'queue-'+status);item.code=code;item.next=day(TODAY,60+n);
-    const approved=quoteFor(item,'Approved','2026-07-20',null);
+    const approved=quoteFor(item,'Approved',demoStart(item),null);
     if(status==='Waiting'){
       const r=request([item.id],'Approved',day(TODAY,-9),`${new Date(TODAY+'T12:00:00Z').toLocaleString('en-GB',{month:'long',timeZone:'UTC'})} review - ${item.code}`,'queue-waiting-request');
       r.due=day(TODAY,10+offset);dispatch(r,supplier,[item.id],day(TODAY,-5));
@@ -79,9 +84,9 @@ function addEarlierRoundsDemo(data){
       const costs=structuredClone(approved.costs);
       for(const row of costs.material||[])if(row.rate)row.rate=r2(row.rate*.95);
       for(const row of costs.process||[])if(row.time)row.time=r2(row.time*1.04);
-      const older=ctx.quoteFor(item,'Approved','2025-11-10',null,costs);
-      older.effective='2026-01-01';older.remark='Previous contract year: resin price and cycle time before line balancing.';
-      const history=data.history.find(h=>h.quote===older.id);if(history)history.effective=older.effective;
+      /* one contract year before the current approved price */
+      const older=ctx.quoteFor(item,'Approved',`${Number(approved.quoteDate.slice(0,4))-1}${approved.quoteDate.slice(4)}`,null,costs);
+      older.remark='Previous contract year: resin price and cycle time before line balancing.';
       item.price=price;item.last=last;
       approved.revision=1;approved.baseline=snapshotOf(older);approved.previous=older.total;if(open)open.revision=2;
     }
@@ -108,20 +113,75 @@ function addMultiSupplierDemo(data){
   }
   data.demoDataVersion=8;return data;
 }
+/* Version 9: the wider supplier network. Three more mass-production suppliers, each with parts at different stages of the
+   five-step flow (awaiting cost entry, draft, Supplier approval, WEBPARK Issue / Check / Approve, returned, approved, an
+   approved revision this year), so every status appears and the dashboard has a believable spread. RFQ rounds and
+   New Parts for these suppliers (and the two RFQ-only candidates s9, s10) are added by network-demo.js. */
+const NETWORK_DEMO={
+  s6:{template:'i7',prefix:'CMS',parts:[
+    ['17215-K2A-9000','BRACKET, AIR CLEANER',180000,1.12,'2025-03-17','ROKI Check'],
+    ['17216-K2A-9010','STAY, INLET DUCT',150000,0.94,'2025-09-15','Waiting',-6],
+    ['17218-K2A-9020','PLATE, SEAL',220000,1.03,'2025-11-17','Draft'],
+    ['17219-K2A-9030','RETAINER, ELEMENT',200000,0.88,'2026-03-16','Reverted'],
+    ['17220-K2A-9040','BAND, CONNECTING TUBE',260000,0.76,'2025-06-16','Approved']]},
+  s7:{template:'i1',prefix:'RPI',parts:[
+    ['17231-K3B-9000','COVER, RESONATOR',18000,0.92,'2025-05-19','Supplier approval'],
+    ['17232-K3B-9010','DUCT, AIR INLET',24000,1.05,'2025-10-20','ROKI Issue'],
+    ['17233-K3B-9020','CAP, DRAIN',30000,0.71,'2026-02-16','Waiting',5],
+    ['17234-K3B-9030','HOUSING, SENSOR',15000,1.18,'2025-08-18','Revised'],
+    ['17235-K3B-9040','GUIDE, HOSE',28000,0.83,'2026-06-15','Approved']]},
+  s8:{template:'i5',prefix:'AAW',parts:[
+    ['17221-K4C-A000','CASE ASSY, AIR CLEANER',2600,1.04,'2025-04-21','ROKI Approve'],
+    ['17224-K4C-A010','ELEMENT ASSY, AIR/C',3200,0.86,'2025-12-15','Waiting',-11],
+    ['17226-K4C-A020','DUCT ASSY, OUTLET',2200,0.95,'2026-04-20','Supplier approval'],
+    ['17227-K4C-A030','SILENCER ASSY, INTAKE',1800,1.09,'2025-07-21','Approved']]}
+};
+function addSupplierNetworkDemo(data){
+  for(const key of ['priceRequests','notifications','quotes','items','history','emails','audit'])data[key]||=[];
+  if(!suppliers.some(s=>s.id==='s8')){data.demoDataVersion=9;return data}
+  const templates=seed(),ctx=demoContext(data,templates),{day,request,dispatch,quoteFor}=ctx;
+  const monthAfter=iso=>{const d=new Date(iso.slice(0,8)+'01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);return d.toISOString().slice(0,10)};
+  const scaled=(costs,k)=>{const c=structuredClone(costs);for(const row of c.material||[])if(row.rate)row.rate=r2(row.rate*k);for(const row of c.components||[])if(row.rate)row.rate=r2(row.rate*k);for(const row of c.process||[])if(row.time)row.time=r2(row.time*k);return c};
+  let offset=0;
+  for(const [supplier,set] of Object.entries(NETWORK_DEMO)){
+    const base=templates.items.find(i=>i.id===set.template),source=templates.quotes.find(q=>q.item===set.template&&q.status==='Approved');
+    set.parts.forEach(([code,name,qty,k,start,status,due],index)=>{
+      if(data.items.some(i=>i.code===code&&i.supplier===supplier))return;
+      offset++;
+      const id='i'+(Math.max(0,...data.items.map(i=>Number(i.id.slice(1))||0))+1);
+      const item={...structuredClone(base),id,code,name,supplier,qty,rtp:`${set.prefix}-${code.slice(0,5)}-${String(index+1).padStart(3,'0')}`,drawing:'B01',next:day(TODAY,20+offset*6),cadence:base.cadence,children:[],demoScenario:'network-'+supplier};
+      delete item.price;delete item.last;delete item.family;data.items.push(item);
+      const costs=scaled(source.costs,k),approved=quoteFor(item,'Approved',start,null,costs);
+      approved.remark='Initial approved unit price for the current production plan.';
+      if(status==='Waiting'){
+        const r=request([item.id],'Approved',day(TODAY,-16),`Quarterly review - ${item.code}`,'network-waiting');
+        r.due=day(TODAY,due);dispatch(r,supplier,[item.id],day(TODAY,-12));
+      }else if(status==='Revised'){
+        /* an approved revision this year: the plan value steps up from its effective month */
+        const iso='2026-08-14',rev=quoteFor(item,'Approved',iso,approved,costs);   /* quoteFor applies the +3.5 % material / −2 % cycle time of a review */
+        rev.effective=monthAfter(day(iso,5));rev.remark='Annual review: resin price up 3.5%; cycle time improved 2% after line balancing.';
+        const history=data.history.find(h=>h.quote===rev.id);if(history)history.effective=rev.effective;
+      }else if(status!=='Approved')quoteFor(item,status,day(TODAY,-(8+offset%6)),approved,costs);
+    });
+  }
+  data.demoDataVersion=9;return data;
+}
 function populateDemoData(original){
   const base=original.demoDataVersion>=1?original:populateBaseDemoData(original);
-  if(base.demoDataVersion>=8)return base;
+  if(base.demoDataVersion>=9)return base;
   let data=base===original?structuredClone(original):base;
   if(!(data.demoDataVersion>=3))data=addFirstQuotationDemoParts(data);
   if(!(data.demoDataVersion>=4))data=addIssueQueueDemo(data);
   if(!(data.demoDataVersion>=5))data=topUpQueueDemo(data);
   if(!(data.demoDataVersion>=6))data=reopenRejectedDemo(data);
   if(!(data.demoDataVersion>=7))data=addEarlierRoundsDemo(data);
-  return addMultiSupplierDemo(data);
+  if(!(data.demoDataVersion>=8))data=addMultiSupplierDemo(data);
+  return addSupplierNetworkDemo(data);
 }
 function demoContext(data,templates){
   const clone=v=>structuredClone(v);
   const day=(iso,offset)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10)};
+  const monthAfter=iso=>{const d=new Date(iso.slice(0,8)+'01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);return d.toISOString().slice(0,10)};   /* first day of the next month */
   const stamp=(iso,h=9)=>`${date(iso)}, ${String(h).padStart(2,'0')}:15 ICT`;
   const actor=(role,supplier)=>users.find(u=>supplier?u.supplier===supplier&&u.role===role:u.portal==='roki'&&u.role===role);
   const next=(records,prefix)=>prefix+String(Math.max(199,...records.map(r=>r.id.startsWith(prefix)?Number(r.id.slice(prefix.length))||0:0))+1).padStart(4,'0');
@@ -187,7 +247,7 @@ function demoContext(data,templates){
   function quoteFor(item,status,iso,baseline,costTemplate){
     const costs=clone(costTemplate||source(item.supplier).costs);
     if(baseline){for(const row of costs.material||[])if(row.rate)row.rate=r2(row.rate*1.035);for(const row of costs.process||[])if(row.time)row.time=r2(row.time*.98)}
-    const q={id:next(data.quotes,'Q-2026-'),item:item.id,supplier:item.supplier,format:item.format,revision:baseline?1:0,status,previous:baseline?.total??totals(costs).total,costs,total:totals(costs).total,quantity:item.qty,drawing:item.drawing,effective:baseline?'2027-01-01':'2026-08-01',quoteDate:iso,remark:baseline?'Quarterly review: material rate increased 3.5%; cycle time improved 2% after line balancing. Packing and tooling rates are unchanged.':'Initial approved unit price following drawing B02 and the annual production plan.',attachments:[],versions:[],requestedBy:null,baseline:baseline?snapshotOf(baseline):null,trail:[],demoScenario:item.demoScenario};
+    const q={id:next(data.quotes,'Q-'+iso.slice(0,4)+'-'),item:item.id,supplier:item.supplier,format:item.format,revision:baseline?1:0,status,previous:baseline?.total??totals(costs).total,costs,total:totals(costs).total,quantity:item.qty,drawing:item.drawing,effective:baseline?'2027-01-01':monthAfter(day(iso,5)),quoteDate:iso,remark:baseline?'Quarterly review: material rate increased 3.5%; cycle time improved 2% after line balancing. Packing and tooling rates are unchanged.':'Initial approved unit price following drawing B02 and the annual production plan.',attachments:[],versions:[],requestedBy:null,baseline:baseline?snapshotOf(baseline):null,trail:[],demoScenario:item.demoScenario};
     const completed={Draft:0,'Supplier approval':1,'ROKI Issue':2,'ROKI Check':3,'ROKI Approve':4,Approved:5,Reverted:3,Rejected:4}[status];
     for(let i=0;i<completed;i++){
       const [stage,action]=STAGES[i],role=stage.split('-')[1],who=actor(role,stage.startsWith('S-')?item.supplier:null);
@@ -216,11 +276,11 @@ function populateBaseDemoData(original){
   for(const supplier of coreSuppliers()){
     for(const [index,status] of ['Draft','Supplier approval','ROKI Issue','ROKI Check','ROKI Approve','Reverted','Rejected','Approved'].entries()){
       const item=newItem(supplier.id,index+1,`${supplier.id}-${status}`);
-      const approved=quoteFor(item,'Approved','2026-07-20',null);
+      const approved=quoteFor(item,'Approved',demoStart(item),null);
       if(status!=='Approved')quoteFor(item,status,'2026-11-10',approved);
     }
     // An unstarted request provides a working 'Prepare quotation' action for each supplier.
-    const item=newItem(supplier.id,20,`${supplier.id}-waiting`);quoteFor(item,'Approved','2026-07-20',null);
+    const item=newItem(supplier.id,20,`${supplier.id}-waiting`);quoteFor(item,'Approved',demoStart(item),null);
     const r=request([item.id],'Approved','2026-11-01',`November review - ${item.code}`,`${supplier.id}-waiting-request`);
     r.due=supplier.id==='s2'?'2026-11-16':'2026-12-09';dispatch(r,supplier.id,[item.id],'2026-11-05');
   }
@@ -233,7 +293,7 @@ function populateBaseDemoData(original){
     quoteFor(secondSource,'Approved','2026-07-20',null,meshCosts);
   }
   for(const [index,status] of ['Draft','Returned','Pending Check','Pending Approve','Approved','Rejected','Cancelled'].entries()){
-    const item=newItem(coreSuppliers()[index%3].id,30+index,`internal-${status}`);quoteFor(item,'Approved','2026-07-20',null);
+    const item=newItem(coreSuppliers()[index%3].id,30+index,`internal-${status}`);quoteFor(item,'Approved',demoStart(item),null);
     const r=request([item.id],status,'2026-11-10',`${status==='Returned'?'Production volume confirmation':'Quarterly sourcing review'} - ${item.code}`,`internal-${status}`);
     if(status==='Returned'){
       r.revision=2;r.versions=[{revision:1,title:r.title,purpose:r.purpose,due:r.due,message:r.message,items:[item.id],status:'Pending Check',at:stamp('2026-11-11')}];

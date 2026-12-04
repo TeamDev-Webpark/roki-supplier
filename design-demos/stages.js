@@ -26,17 +26,23 @@ const rfqHolders=code=>new Set(db.items.filter(i=>i.code===code&&i.supplier&&!i.
 const nextRfqCode=()=>{const n=Math.max(0,...rfqEvents().map(e=>Number(e.id.split('-').at(-1))||0))+1;return 'SRC-'+TODAY.slice(0,4)+'-'+String(n).padStart(3,'0')};
 const rfqItems=e=>db.items.filter(i=>i.rfq===e.id);
 const rfqQuoteOf=item=>db.quotes.filter(q=>q.item===item.id).at(-1)||null;
-/* where each invited supplier stands */
+/* where each invited supplier stands. An offer reaches WEBPARK only after the Supplier's own approver sends it
+   (Draft → Supplier approval → RFQ Offer); until then WEBPARK sees only "to quote". Each state has a one-line hint
+   that says what happens next, worded for the portal that reads it. */
+const rfqSentOffer=q=>!!q&&!['Draft','Supplier approval','Reverted'].includes(q.status)&&!q.rfqUnsent;
 function rfqOfferState(e,item){
-  const q=rfqQuoteOf(item);
-  if(e.winner===item.supplier)return {key:'winner',label:wfText('Selected (winner)','ได้รับเลือก'),color:'green',q};
-  if(e.status==='awarded')return {key:'lost',label:wfText('Not selected','ไม่ได้รับเลือก'),color:'gray',q};
-  if(!q)return {key:'invited',label:wfText('Invited · not started','ส่งคำเชิญแล้ว · ยังไม่กรอก'),color:'amber',q};
-  if(q.status==='RFQ Offer')return {key:'offer',label:wfText('Offer received','ได้รับราคาแล้ว'),color:'blue',q};
-  if(q.status==='Supplier approval')return {key:'approval',label:wfText('Supplier approving','รอ Supplier อนุมัติ'),color:'amber',q};
-  return {key:'entering',label:wfText('Entering costs','กำลังกรอกต้นทุน'),color:'amber',q};
+  const q=rfqQuoteOf(item),sup=portal==='supplier',sent=rfqSentOffer(q);
+  const S=(key,color,[en,th],[hen,hth])=>({key,label:wfText(en,th),color,hint:wfText(hen,hth),q});
+  const closed=()=>S('closed','red',['Closed · no reply','หมดเวลาเสนอราคา'],sup?['No price was sent before the deadline','ไม่ได้ส่งราคาทันกำหนด']:['The supplier did not send a price','Supplier ไม่ได้ส่งราคาในรอบนี้']);
+  if(e.winner===item.supplier)return S('winner','green',['Selected','ได้รับเลือก'],sup?['Your price now goes through WEBPARK’s official approval','ราคาของคุณเข้าสู่การอนุมัติราคาทางการของ WEBPARK']:['Continues as a New Part','ดำเนินการต่อเป็น New Part']);
+  if(e.status==='awarded')return sent?S('lost','gray',['Not selected','ไม่ได้รับเลือก'],sup?['WEBPARK chose another supplier this round','WEBPARK เลือกผู้ขายรายอื่นในรอบนี้']:['Another supplier was selected','เลือกผู้ขายรายอื่น']):closed();
+  if(sent)return S('offer','blue',['Sent · awaiting WEBPARK selection','ส่งแล้ว · รอ WEBPARK คัดเลือก'],sup?['WEBPARK is comparing the offers','WEBPARK กำลังเปรียบเทียบราคา']:['Ready to compare','พร้อมเปรียบเทียบ']);
+  if(q?.status==='Supplier approval'&&sup)return S('approval','amber',['Awaiting your approval','รออนุมัติภายใน'],['Waiting for your company’s approver','รอผู้อนุมัติของบริษัทคุณ']);
+  if(e.due<TODAY&&q?.status!=='Supplier approval')return closed();
+  return S('toquote','gray',['To quote','รอเสนอราคา'],!sup?['The supplier has not sent a price yet','Supplier ยังไม่ได้ส่งราคา']:q?.status==='Reverted'?['Sent back by your approver · correct and resubmit','ผู้อนุมัติส่งกลับ · แก้ไขแล้วส่งใหม่']:q?['Draft saved · finish and submit for approval','บันทึกร่างแล้ว · กรอกให้ครบแล้วส่งอนุมัติ']:['Enter costs, then submit to your approver','กรอกต้นทุน แล้วส่งให้ผู้อนุมัติของบริษัทคุณ']);
 }
-const rfqOffers=e=>rfqItems(e).map(i=>rfqOfferState(e,i)).filter(s=>['offer','winner','lost'].includes(s.key)&&s.q&&!['Draft','Supplier approval'].includes(s.q.status));
+const rfqStatusCell=s=>`<div class="rfq-status">${statusPill(s.label,s.color)}<small class="desk-secondary" data-rfq-hint>${esc(s.hint)}</small></div>`;
+const rfqOffers=e=>rfqItems(e).map(i=>rfqOfferState(e,i)).filter(s=>['offer','winner','lost'].includes(s.key)&&rfqSentOffer(s.q));
 
 /* ---------- actions ---------- */
 function rfqInvite(e,supplier,form){
@@ -69,7 +75,7 @@ function rfqAward(e,supplier,winnerNote,otherNote){
   db.items=db.items.filter(i=>!(i.code===e.code&&itemStage(i)==='sourcing'));   /* the winner's row now stands for the part */
   for(const item of items.filter(i=>i!==won)){
     item.rfqClosed=true;
-    const other=rfqQuoteOf(item);if(other&&other.status!=='Approved'){other.status='RFQ Closed';other.trail.push({action:'RFQ closed · not selected',user:user.name,at:timestamp(),reason:otherNote})}
+    const other=rfqQuoteOf(item);if(other&&other.status!=='Approved'){if(!rfqSentOffer(other))other.rfqUnsent=true;other.status='RFQ Closed';other.trail.push({action:'RFQ closed · not selected',user:user.name,at:timestamp(),reason:otherNote})}
     email(usersOf('supplier',null,item.supplier),`[WEBPARK] ${e.id} · ${wfText('Result: not selected this time','ผลการคัดเลือก: ไม่ได้รับเลือกในรอบนี้')} (${e.code})`,otherNote,other?.id);
   }
   audit('RFQ awarded · '+e.id,supplierName(supplier));
@@ -99,8 +105,10 @@ function rfqSupplierView(){
   const mine=db.items.filter(i=>i.rfq&&i.supplier===user.supplier).slice().reverse();
   return heading('RFQ',wfText('RFQ invitations','RFQ ที่ได้รับเชิญ'),wfText('Quotation requests for new business, and WEBPARK’s answer after selection.','คำขอใบเสนอราคางานใหม่ และผลการคัดเลือกจาก WEBPARK'),'')+
   `<section class="panel"><div class="table-wrap"><table class="data-table" data-rfq-list><thead><tr><th>RFQ</th><th>${wfText('Part','ชิ้นส่วน')}</th><th>${wfText('Reply by','ตอบกลับภายใน')}</th><th>${wfText('Status','สถานะ')}</th><th>${wfText('Message from WEBPARK','ข้อความจาก WEBPARK')}</th><th>${wfText('Action','ดำเนินการ')}</th></tr></thead><tbody>${mine.map(item=>{const e=rfqEvent(item.rfq);if(!e)return '';const st=rfqOfferState(e,item),n=db.notifications.find(n=>n.rfq===e.id&&n.items.includes(item.id)),mail=db.emails.find(m=>m.subject.includes(e.id)&&m.to.includes(user.id)&&e.status==='awarded');
-    const action=st.key==='invited'?`<button class="button primary" data-rfq-start="${item.id}" data-notice="${n?.id}" ${user.role==='Issue'?'':'disabled'}>${wfText('Prepare offer','กรอกราคา')}</button>`:st.q&&canEdit(st.q)&&e.status==='open'?`<button class="button primary" data-edit="${st.q.id}">${wfText('Continue','กรอกต่อ')}</button>`:st.q?`<a class="button" href="#quote/${st.q.id}">${wfText('View offer','ดูราคาที่เสนอ')}</a>`:'—';
-    return `<tr><td>${e.id}</td><td><strong data-i18n-skip>${esc(e.code)}</strong><small class="desk-secondary">${esc(e.name)}</small></td><td>${date(e.due)}</td><td>${statusPill(st.label,st.color)}</td><td data-i18n-skip>${esc(mail?mail.body:e.note)}</td><td>${action}</td></tr>`}).join('')}</tbody></table></div>${mine.length?'':`<div class="empty">${wfText('No RFQ invitation.','ยังไม่มีคำเชิญ RFQ')}</div>`}</section>`;
+    const issue=user.role==='Issue',open=e.status==='open',view=st.q?`<a class="button" href="#quote/${st.q.id}">${wfText('View offer','ดูราคาที่เสนอ')}</a>`:'—';
+    const action=st.key==='toquote'?(!st.q?`<button class="button primary" data-rfq-start="${item.id}" data-notice="${n?.id}" ${issue&&open?'':'disabled'}>${wfText('Quote','เสนอราคา')}</button>`:issue&&open&&canEdit(st.q)?`<button class="button primary" data-edit="${st.q.id}">${wfText('Quote','เสนอราคา')}</button>`:view)
+      :st.key==='approval'&&pendingForRole(st.q)?`<a class="button primary" href="#quote/${st.q.id}" data-rfq-review="${st.q.id}">${wfText('Review and approve','ตรวจและอนุมัติ')}</a>`:view;
+    return `<tr><td>${e.id}</td><td><strong data-i18n-skip>${esc(e.code)}</strong><small class="desk-secondary">${esc(e.name)}</small></td><td>${date(e.due)}</td><td data-rfq-state="${st.key}">${rfqStatusCell(st)}</td><td data-i18n-skip>${esc(mail?mail.body:e.note)}</td><td>${action}</td></tr>`}).join('')}</tbody></table></div>${mine.length?'':`<div class="empty">${wfText('No RFQ invitation.','ยังไม่มีคำเชิญ RFQ')}</div>`}</section>`;
 }
 /* the part comes from Parts & assemblies; only what belongs to this round is typed here */
 function rfqPartFacts(item){
@@ -137,14 +145,14 @@ function rfqDetailView(id){
   if(portal!=='roki')return rfqDenied();
   const e=rfqEvent(id);if(!e)return rfqDenied();
   const items=rfqItems(e),states=items.map(i=>({i,s:rfqOfferState(e,i)}));
-  const columns=states.filter(x=>['offer','winner','lost'].includes(x.s.key)&&x.s.q&&!['Draft','Supplier approval'].includes(x.s.q.status)).map(x=>{
+  const columns=states.filter(x=>['offer','winner','lost'].includes(x.s.key)&&rfqSentOffer(x.s.q)).map(x=>{
     const t=totals(x.s.q.costs),cfg=cfgOf(x.s.q.costs);
     return {supplier:x.i.supplier,name:supplierName(x.i.supplier),color:SC_COLORS[items.indexOf(x.i)%SC_COLORS.length],groups:SC_GROUPS.map(([, , ,match])=>r2(cfg.sections.filter(s=>match(s.key)).reduce((n,s)=>n+(t[s.letter]||0),0))),profit:r2(t.profit+t.spare),total:t.total,q:x.s.q}});
   const shown=columns.slice(0,5),low=shown.length?Math.min(...shown.map(c=>c.total)):null;
   const canAward=user.role==='Issue'&&e.status==='open'&&states.some(x=>x.s.key==='offer');
   const offerRows=states.map(({i,s},index)=>{
-    const supplier=suppliers.find(x=>x.id===i.supplier),received=s.q&&!['Draft','Supplier approval'].includes(s.q.status);
-    return `<tr data-rfq-supplier="${i.supplier}" class="${s.key==='winner'?'rfq-selected-row':''}"><td><div class="rfq-vendor"><span class="rfq-vendor-icon" aria-hidden="true" style="--vendor-color:${SC_COLORS[index%SC_COLORS.length]}">${icon('users')}</span><div><strong>${esc(supplierName(i.supplier))}</strong><div class="rfq-vendor-meta"><span>${esc(supplier?.code||'')}</span>${supplier?.candidate?`<span class="badge amber">${wfText('New vendor','รายใหม่')}</span>`:''}</div></div></div></td><td>${statusPill(s.label,s.color)}</td><td class="num rfq-offer-price" data-label="${wfText('Unit price','ราคาต่อชิ้น')}">${received?`<strong>${cash(s.q.total)}</strong><small>${wfText('THB / piece','บาท / ชิ้น')}</small>`:'—'}</td><td class="num rfq-offer-diff" data-label="${wfText('Against lowest','เทียบต่ำสุด')}">${received&&low!=null?(s.q.total===low?`<span class="sc-best">✓ ${wfText('Lowest','ต่ำสุด')}</span>`:`<span class="rfq-above-low">+${cash(r2(s.q.total-low))}</span>`):'—'}</td><td>${received?`<a class="rfq-quote-link" href="#print/${s.q.id}">${icon('file')}<span>${s.q.id}</span>${icon('chevron')}</a>`:'—'}</td></tr>`;
+    const supplier=suppliers.find(x=>x.id===i.supplier),received=['offer','winner','lost'].includes(s.key)&&rfqSentOffer(s.q);
+    return `<tr data-rfq-supplier="${i.supplier}" class="${s.key==='winner'?'rfq-selected-row':''}"><td><div class="rfq-vendor"><span class="rfq-vendor-icon" aria-hidden="true" style="--vendor-color:${SC_COLORS[index%SC_COLORS.length]}">${icon('users')}</span><div><strong>${esc(supplierName(i.supplier))}</strong><div class="rfq-vendor-meta"><span>${esc(supplier?.code||'')}</span>${supplier?.candidate?`<span class="badge amber">${wfText('New vendor','รายใหม่')}</span>`:''}</div></div></div></td><td data-rfq-state="${s.key}">${rfqStatusCell(s)}</td><td class="num rfq-offer-price" data-label="${wfText('Unit price','ราคาต่อชิ้น')}">${received?`<strong>${cash(s.q.total)}</strong><small>${wfText('THB / piece','บาท / ชิ้น')}</small>`:'—'}</td><td class="num rfq-offer-diff" data-label="${wfText('Against lowest','เทียบต่ำสุด')}">${received&&low!=null?(s.q.total===low?`<span class="sc-best">✓ ${wfText('Lowest','ต่ำสุด')}</span>`:`<span class="rfq-above-low">+${cash(r2(s.q.total-low))}</span>`):'—'}</td><td>${received?`<a class="rfq-quote-link" href="#print/${s.q.id}">${icon('file')}<span>${s.q.id}</span>${icon('chevron')}</a>`:'—'}</td></tr>`;
   }).join('');
   const table=shown.length?`<section class="panel"><div class="panel-title"><h2>${wfText('Figures by category (THB per piece)','ตัวเลขแยกหมวด (บาทต่อชิ้น)')}</h2></div><div class="table-wrap"><table class="data-table sc-table" data-no-sort><thead><tr><th>${wfText('Cost category','หมวดต้นทุน')}</th>${shown.map(c=>`<th class="num"><i style="background:${c.color}"></i>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${[...SC_GROUPS.map(([,en,th],g)=>[wfText(en,th),shown.map(c=>c.groups[g])]),[wfText('Profit & spare part','กำไรและค่าอะไหล่'),shown.map(c=>c.profit)],[wfText('Unit price','ราคาต่อหน่วย'),shown.map(c=>c.total)]].map(([label,values])=>`<tr><th scope="row">${label}</th>${values.map(v=>`<td class="num ${v===Math.min(...values)&&new Set(values).size>1?'sc-low':''}">${cash(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`:'';
   const award=canAward?`<section class="panel body-pad rfq-award" data-rfq-award><h2>${wfText('Select the winner → New Part','คัดเลือกผู้ชนะ → เลื่อนเป็น New Part')}</h2><p class="muted-note">${wfText('The winning offer enters the official approval (WEBPARK Issue → Check → Approve). Every invited supplier receives your reply.','ราคาผู้ชนะจะเข้าสู่การอนุมัติทางการ (WEBPARK Issue → Check → Approve) และ Supplier ทุกรายได้รับข้อความตอบกลับ')}</p><div class="rfq-winners">${states.filter(x=>x.s.key==='offer').map(x=>`<label class="sc-pick"><input type="radio" name="rfq-winner" value="${x.i.supplier}"> ${esc(supplierName(x.i.supplier))} · ฿${cash(x.s.q.total)}</label>`).join('')}</div><div class="form-grid"><div class="field"><label for="rfq-win-note">${wfText('Reply to the winner *','ข้อความถึงผู้ได้รับเลือก *')}</label><textarea id="rfq-win-note" maxlength="1000">${esc(wfText('Thank you. Your offer has been selected for this new part.','ขอบคุณครับ ใบเสนอราคาของท่านได้รับการคัดเลือกสำหรับชิ้นงานใหม่นี้'))}</textarea></div><div class="field"><label for="rfq-lose-note">${wfText('Reply to the others *','ข้อความถึงผู้ที่ไม่ได้รับเลือก *')}</label><textarea id="rfq-lose-note" maxlength="1000">${esc(wfText('Thank you for your offer. We have selected another supplier this time.','ขอบคุณสำหรับใบเสนอราคา รอบนี้บริษัทได้คัดเลือกผู้ขายรายอื่น'))}</textarea></div></div><label class="check"><input type="checkbox" id="rfq-award-confirm"> ${wfText('I confirm this selection and sending the replies.','ยืนยันผลการคัดเลือกและส่งข้อความตอบกลับ')}</label><div class="rfq-form-actions"><button type="button" class="button primary" data-rfq-award-go="${e.id}">${wfText('Select winner and create New Part','ยืนยันผู้ชนะ สร้าง New Part')}</button></div></section>`:'';

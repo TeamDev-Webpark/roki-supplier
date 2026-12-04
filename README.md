@@ -15,6 +15,22 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory design-demos
 
 Select an individual demo account in each portal to explore its role. Use the same host and port for both portals so they share browser-local data.
 
+## Try from another device on the same network
+
+Requires Node.js. From `design-demos`, run:
+
+```sh
+npm run start:lan
+```
+
+The server listens on port 8080 and prints the IP URLs for both portals. Share the address of the active Wi-Fi or Ethernet adapter, for example `http://192.168.1.55:8080/roki.html`. The other device must be on the same LAN, and this computer must stay awake with the server running. Stop a foreground server with Ctrl+C. Use `ipconfig` to find the current IPv4 address if it changes.
+
+If this demo is already running, the command prints its existing links and exits without starting a second server. If another program uses port 8080, leave it running and choose another port with `npm run start:lan -- 8081`.
+
+If Windows Firewall asks, allow Node.js on the trusted private network. This serves the demo on the LAN; no router port forwarding is needed.
+
+Each browser/device has its own demo data. Changes made on one device do not appear on another because the prototype uses browser-local storage. To walk through all approval roles with shared records, use the same browser profile and switch demo accounts.
+
 ## Features
 
 - Internal ROKI price requests now require **Issue → Check → Approve** before Issue can separately send them to suppliers. Draft creation, internal approval and supplier dispatch are distinct actions. Role-specific menus and request queues separate RFQ approval from the later supplier quotation approval flow.

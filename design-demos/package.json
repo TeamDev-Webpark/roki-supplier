@@ -3,6 +3,7 @@
   "private": true,
   "description": "Browser checks for the ROKI supplier price demo. Uses the installed Chrome; no browser download.",
   "scripts": {
+    "start:lan": "node serve-lan.cjs",
     "verify": "node verify-all.cjs",
     "verify:request-drawings": "node verify-request-drawings.cjs",
     "verify:demo-data": "node verify-demo-data.cjs",
