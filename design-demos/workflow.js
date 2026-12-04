@@ -13,7 +13,10 @@ function supplierWaitingRows(){
 /* Work queues share the existing quotation records; no second approval workflow. */
 const wfText=(en,th)=>I18N.lang()==='th'?th:en;
 const workflowQueue=q=>pendingForRole(q)||canEdit(q);
+/* a Supplier does not need WEBPARK's internal steps: Issue, Check and Approve read as one status */
+const WEBPARK_STEPS=['ROKI Issue','ROKI Check','ROKI Approve'],supplierSeesOneStep=status=>typeof portal!=='undefined'&&portal==='supplier'&&WEBPARK_STEPS.includes(status);
 function wfQuoteLabel(status,fallback){
+ if(status==='webpark'||supplierSeesOneStep(status))return wfText('Awaiting WEBPARK review','รอ WEBPARK ตรวจสอบ');
  const th={Draft:'ฉบับร่าง','Supplier approval':'รอผู้อนุมัติ Supplier','ROKI Issue':'รอ ROKI Issue รับเรื่อง','ROKI Check':'รอ ROKI Check ตรวจสอบ','ROKI Approve':'รอ ROKI Approve อนุมัติ',Approved:'อนุมัติแล้ว',Reverted:'ส่งกลับ Supplier แก้ไข',Rejected:'ปฏิเสธใบเสนอราคา'};
  return wfText(fallback,th[status]||fallback);
 }

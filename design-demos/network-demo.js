@@ -39,7 +39,8 @@ function networkAward(e,winner,steps,iso){
   }
 }
 function prepareNetworkDemo(){
-  if(db.networkDemo>=1||typeof stageOffer!=='function'||!suppliers.some(s=>s.id==='s10'))return;
+  if(db.networkDemo>=2||typeof stageOffer!=='function'||!suppliers.some(s=>s.id==='s10'))return;
+  if(!(db.networkDemo>=1)){
   /* open round: two offers sent, one waiting for the Supplier's own approver, one supplier has not started */
   networkRound({code:'NP-BRACKET-2606',name:'BRACKET, INTAKE DUCT (new model)',partType:'sp-injection',rtp:'MSP0206-006-A00',qty:42000,kind:'injection',sentDays:-6,dueDays:9,
     offers:{s7:[1.02,'RFQ Offer'],s9:[0.97,'RFQ Offer'],s10:[1.05,'Supplier approval'],s6:null}});
@@ -52,6 +53,14 @@ function prepareNetworkDemo(){
     offers:{s8:[0.98,'RFQ Offer'],s1:[1.06,'RFQ Offer'],s10:[1.01,'Supplier approval']}});
   networkAward(caseAssy,'s8',2,addDays(TODAY,-21));
   db.networkDemo=1;
+  }
+  /* v2 · every Supplier account has an RFQ waiting for its price, so any login can show the quoting flow:
+     two open rounds sent this week, nobody has started yet */
+  networkRound({code:'NP-DUCT-2609',name:'DUCT, AIR INLET (new model)',partType:'sp-injection',rtp:'MSP0209-009-A00',qty:30000,kind:'injection',sentDays:-2,dueDays:12,
+    offers:{s1:null,s2:null,s3:null,s5:null,s9:null}});
+  networkRound({code:'NP-CASE-2610',name:'CASE ASSY, AIR FILTER (new model)',partType:'assy-large',rtp:'FGA0210-010-A00',qty:24000,kind:'assembly',sentDays:-1,dueDays:14,
+    offers:{s4:null,s6:null,s7:null,s8:null,s10:null}});
+  db.networkDemo=2;
 }
 prepareNetworkDemo();
 window.addEventListener('storage',e=>{

@@ -12,14 +12,17 @@ function dashPanel(title,sub,body,extra='',cls=''){return `<section class="dash-
 function dashStageOf(row){
   const k=row.phase.key,g=row.phase.group;
   if(k==='waiting')return 0;if(['entry','correction','supplier-approve'].includes(k))return 1;
+  if(portal==='supplier')return ['issue','check','approve'].includes(g)?2:-1;
   return ({issue:2,check:3,approve:4})[g]??-1;
 }
 const DASH_STAGES=()=>[
   {label:wfText('Awaiting cost entry','รอกรอกต้นทุน'),owner:'Supplier Issue',jump:'supplier',tone:'amber'},
   {label:wfText('Supplier preparing / approving','Supplier จัดทำ / อนุมัติ'),owner:'Supplier',jump:'supplier',tone:'amber'},
+  /* a Supplier sees WEBPARK's three steps as one */
+  ...(portal==='supplier'?[{label:wfText('Awaiting WEBPARK review','รอ WEBPARK ตรวจสอบ'),owner:'WEBPARK',jump:'webpark',tone:'blue'}]:[
   {label:wfText('WEBPARK Issue','WEBPARK Issue'),owner:'WEBPARK',jump:'issue',tone:'blue'},
   {label:wfText('WEBPARK Check','WEBPARK Check'),owner:'WEBPARK',jump:'check',tone:'blue'},
-  {label:wfText('WEBPARK Approve','WEBPARK Approve'),owner:'WEBPARK',jump:'approve',tone:'blue'}
+  {label:wfText('WEBPARK Approve','WEBPARK Approve'),owner:'WEBPARK',jump:'approve',tone:'blue'}])
 ];
 function dashPipeline(rows,linkRoute){
   const counts=DASH_STAGES().map(()=>0);for(const r of rows){const s=dashStageOf(r);if(s>=0)counts[s]++}
@@ -122,7 +125,7 @@ function supplierWork(rows,quotes){
     {label:wfText('Your parts','ชิ้นส่วนของคุณ'),value:own.length,sub:wfText('assigned to your company','ที่ผูกกับบริษัทคุณ'),tone:'purple',ico:'box',href:'parts'}
   ].map(dashKpi).join('')}</div>`+
   `<div class="dash-grid">`+
-   dashPanel(wfText('Where your requests are','คำขอของคุณอยู่ที่ขั้นไหน'),wfText('Five-step flow','โฟล 5 ขั้น'),dashPipeline(rows,'requests'))+
+   dashPanel(wfText('Where your requests are','คำขอของคุณอยู่ที่ขั้นไหน'),wfText('Your two steps, then WEBPARK review','2 ขั้นของคุณ แล้วรอ WEBPARK ตรวจสอบ'),dashPipeline(rows,'requests'))+
    dashPanel(wfText('My tasks','งานของฉัน'),wfText('Waiting for your role','ที่ถึงคิวบทบาทของคุณ'),dashTasks(),`<a class="dash-link" href="#approvals">${wfText('All','ทั้งหมด')} ${icon('arrow')}</a>`)+
    dashPanel(wfText('Needs attention','ต้องติดตาม'),wfText('Requests past their deadline','คำขอที่เกินกำหนดตอบ'),dashAttention(rows))+
    dashPanel(wfText('Coming up','รอบทบทวนที่กำลังมา'),wfText('WEBPARK will send these requests on the due date','WEBPARK จะส่งคำขอให้เมื่อถึงวัน'),dashUpcoming(own))+

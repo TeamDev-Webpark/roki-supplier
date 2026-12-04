@@ -26,6 +26,7 @@ run('supplier network sample data and the workload-by-supplier panel',async({bas
  for(const id of ['s7','s8'])assert(data.byStage[id].includes('newpart'),id+' won an RFQ and has a New Part');
  for(const id of ['s9','s10'])assert.deepEqual(data.byStage[id],['rfq'],id+' only takes part in RFQ');
  assert(data.offersSent,'An offer counts as sent only once it reached RFQ Offer');
+ assert(await p.evaluate(()=>suppliers.every(s=>db.rfqs.some(e=>e.status==='open'&&rfqItems(e).some(i=>i.supplier===s.id&&rfqOfferState(e,i).key==='toquote')))),'Every Supplier account has an open RFQ waiting for its price');
  assert(data.datesAgree,'Generated approved quotations: id year, quote date, effective date and price history agree');
 
  // the panel: one row per supplier, numbers reconcile with the rows the request lists use

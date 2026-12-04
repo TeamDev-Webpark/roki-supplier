@@ -33,7 +33,7 @@ const timestamp=()=>new Date().toLocaleString('en-GB',{timeZone:'Asia/Bangkok',d
 const uid=prefix=>prefix+'-'+(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Array.from({length:8},()=>Math.floor(Math.random()*16).toString(16)).join('')).slice(0,8);
 const supplierName=id=>suppliers.find(s=>s.id===id)?.name||'';
 const stageLabels={Draft:['Draft','gray'],'Supplier approval':['Supplier approval','amber'],'ROKI Issue':['Awaiting issue','amber'],'RFQ Offer':['RFQ offer received','blue'],'RFQ Closed':['RFQ · not selected','gray'],'ROKI Check':['Awaiting check','blue'],'ROKI Approve':['Awaiting approval','blue'],Approved:['Approved','green'],Reverted:['Returned for correction','purple'],Rejected:['Rejected','red']};
-const statusBadge=s=>{const [label,color]=stageLabels[s]||[s,'gray'];return `<span class="badge ${color}">${esc(wfQuoteLabel(s,label))}</span>`};
+const statusBadge=s=>{const [label,color]=supplierSeesOneStep(s)?[s,'blue']:stageLabels[s]||[s,'gray'];return `<span class="badge ${color}">${esc(wfQuoteLabel(s,label))}</span>`};
 const statusPill=(s,c)=>`<span class="badge ${c}">${esc(s)}</span>`;
 let db;try{db=JSON.parse(localStorage.getItem(STORE));if(!db||db.version!==4)db=seed()}catch{db=seed()}
 db=populateDemoData(db);prepareSourcingData();prepareLifecycleData();
